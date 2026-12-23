@@ -74,8 +74,8 @@ through Nginx instead of exposing that port publicly.
 | Key               | On foot                                               | In a car                     | With a drone               |
 | ----------------- | ----------------------------------------------------- | ---------------------------- | -------------------------- |
 | W A S D or arrows | Walk                                                  | Drive and steer              | Fly                        |
-| Shift             | Run                                                   | Boost                        | Faster                     |
-| Space             | Jump                                                  | Brake, and drift in a bend   | Up                         |
+| Shift             | Run. Click twice to go much faster                    | Boost                        | Faster                     |
+| Space             | Jump. Again in the air for a long jump                | Brake, and drift in a bend   | Up                         |
 | C                 |                                                       |                              | Down                       |
 | E                 | Use what is in front of you                           | Get out                      | Take the goggles off       |
 | T                 | Talk to the robot                                     |                              |                            |

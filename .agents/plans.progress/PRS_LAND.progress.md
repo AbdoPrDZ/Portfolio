@@ -737,6 +737,8 @@ None yet.
 - [ ] 19.1g Two bodies for the visitor and the inhabitants (decision 38): `src/scene/people/person.ts`.
 - [ ] 19.1h Better movements of the visitor (decision 39): `src/scene/player/manner.ts`, `scripts/lib/stand.ts`.
 - [ ] 19.1i Sounds of moving robots (decision 40): `src/sound/joints.ts`.
+- [ ] 19.1j A second speed with light, a slide and a long jump (decisions 41, 42): `src/sim/player/gear.ts`, `src/scene/player/legs.ts`, `trail.ts`,
+  `skid.ts`.
 - [ ] 19.2 Asset pipeline: compressed models and textures, several detail levels, a licence record for each file.
 - [ ] 19.3 Quality levels that adapt to the computer.
 - [ ] 19.4 Compare with the approved look, side by side.
@@ -772,6 +774,9 @@ None yet.
 - **Sounds** (19.1i): motors in the joints and a light tap of plates, for steps, sitting, standing up, jumping, landing, reaching and turning.
   Made in code (`src/sound/joints.ts`), so no file and no licence. `/dev/sound` plays each one. Nobody has listened to it yet but the tests:
   the owner has to say whether it sounds right.
+- **Second speed** (19.1j): 21 m/s, against 8.6 m/s at a run. Glowing legs, a light on the ground, seven streaks and their reflection
+  (one more draw call, only while somebody is that fast), a slide of about 11 m to a stop, and a long jump. Sounds for the soles, the air and
+  the jump. On a touch screen there is a button for it. In buildings and elevators nobody gets faster than a run.
 - Found on the way: steps were silent through the own eyes, because a hidden figure did not move. Repaired.
 - **Browser tests** run with 4 pages at once instead of 6, and wait longer. Six 3D pages on this graphics chip make the city about four times
   slower, and a test then looked for an open door before the door had its time.
@@ -1050,6 +1055,9 @@ None yet.
 | 2026-12-23 | 19, 23 | Better movements are added to the clips and change no speed | Speeds were chosen with the owner before, and every automatic visit depends on them |
 | 2026-12-23 | 19 | Robot sounds are calculated, not recorded | A motor has to follow the speed of its step, and nothing has to be downloaded |
 | 2026-12-23 | 19 | C goes down, not Ctrl | Ctrl with W closes the page in a browser |
+| 2026-12-23 | 19 | Shift can still be held for a run. A short press stays, and the second one is the second speed | Decision 41. Who knows other games holds it, and nothing they know breaks |
+| 2026-12-23 | 19 | The light of the legs uses the place of the car's tail lights in the shader | Nobody has both at once. A new lamp would make every material be prepared again |
+| 2026-12-23 | 19 | The slide and the long jump are poses made in code | The library has a slide on the ground for an action game, and its long jump belongs to another skeleton |
 
 ## Waiting on the user
 

@@ -75,10 +75,11 @@ const steps = PLACES.steps.map(({ x, y }) =>
 
 const solids: Solid[] = [
   box("ground", { x: 0, y: -0.5, z: 0 }, { x: GROUND, y: 1, z: GROUND }),
-  wall(0, -GROUND / 2, GROUND, 0.5, 4),
-  wall(0, GROUND / 2, GROUND, 0.5, 4),
-  wall(-GROUND / 2, 0, 0.5, GROUND, 4),
-  wall(GROUND / 2, 0, 0.5, GROUND, 4),
+  // Higher than a long jump from the highest thing on it.
+  wall(0, -GROUND / 2, GROUND, 0.5, 8),
+  wall(0, GROUND / 2, GROUND, 0.5, 8),
+  wall(-GROUND / 2, 0, 0.5, GROUND, 8),
+  wall(GROUND / 2, 0, 0.5, GROUND, 8),
   ...slopes,
   ...stairs,
   ...house,

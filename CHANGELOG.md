@@ -21,6 +21,10 @@ and the numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0 
   A visitor puts the goggles on, takes the remote and flies it over the whole city: E to begin and to end, C to go down.
 - **Robots can be heard.** Small motors turn in their joints and light plates touch the ground: when the visitor, the people and the
   guides walk, sit down, stand up, jump or turn.
+- **A second speed on foot.** Shift clicked once runs, clicked twice runs much faster, and a third click walks. The legs of the
+  visitor glow and light the street, streaks of light follow them, and both are reflected on the ground. They stop in a slide.
+- **A long jump.** Space pressed again in the air. Both work outside, and not in the buildings.
+- Sounds for the slide, for the air at the second speed and for the long jump.
 - Visitors can sit down on couches, armchairs and benches.
 - The cars have a cabin, a steering wheel and doors that open. Visitors get in and out through them.
 

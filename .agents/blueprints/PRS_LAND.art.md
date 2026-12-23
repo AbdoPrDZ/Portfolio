@@ -99,6 +99,8 @@ never wider than a hand.
   silver, navy.
 - Nobody stands like a fighter. The feet are under the hips, the arms hang, and the breath is slow. The visitor leans into a
   start and a turn, looks around when nothing happens, and puts their feet on the slope.
+- At the second speed blue light runs down the legs, streaks follow shoulders, hips and feet, and the stones reflect it. It is the one place
+  where the blue is strong, because it is there only for a moment.
 - They sit with their weight on the seat, and get into a car through its door.
 - The car has a real cabin, two headlights, and lights that shine on the street.
 - A guide has a round head with a dark face, two round eyes of light, a cap of tinted glass, bronze metal and black joints. The
@@ -150,6 +152,7 @@ New buildings use the same parts. Only data changes.
 | Armour | `src/scene/model/plates.ts` | Plates and bands that lie on a body part and follow its form |
 | The two bodies | `src/scene/people/person.ts` | Visitor and inhabitants, each in three versions. `VISITOR` in `player/figure.ts` says which one the visitor has |
 | Manner | `src/scene/player/manner.ts` | Leaning, looking, landing and feet on a slope, added to the clips |
+| Speed | `src/scene/player/legs.ts`, `trail.ts`, `skid.ts` | Glowing legs, streaks of light and the slide |
 | Standing at ease | `scripts/lib/stand.ts` | Turns the fighter of the library into somebody who waits |
 | Interface | `src/ui/hud/Dock.tsx`, `DockButton.tsx`, `Masthead.tsx` | The row of buttons and the head of the page |
 

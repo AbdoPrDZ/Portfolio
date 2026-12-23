@@ -114,7 +114,7 @@ export async function createGame(
   });
 
   let intent = NO_INTENT;
-  let jump = false;
+  let [jump, faster] = [false, false];
   const loop = createLoop(() => {
     player.begin();
     cars?.begin();
@@ -135,7 +135,7 @@ export async function createGame(
     for (const elevator of elevators) elevator.step(riders);
     // What moved is found by the visitor only after this step.
     world.step();
-    const wish = game.halted ? NO_INTENT : { ...intent, jump };
+    const wish = game.halted ? NO_INTENT : { ...intent, jump, faster };
     cars?.step(wish, crowd.inTheWay);
     drones?.step({
       move: wish.move,
@@ -144,8 +144,10 @@ export async function createGame(
       heading: camera.heading,
     });
     if (rest.holds) rest.step(wish);
-    else if (!cars?.holds && !drones?.holds) player.step(wish, camera.heading);
-    jump = false;
+    // In a room and in a cabin the second speed would only lead into walls.
+    else if (!cars?.holds && !drones?.holds)
+      player.step(wish, camera.heading, game.where || game.cabin ? 1 : 2);
+    jump = faster = false;
     exhibits.step(visitor.at);
     const { cabin, reading } = game;
     for (const guide of active) {
@@ -308,6 +310,7 @@ export async function createGame(
       intent = input.intent;
       // Kept until a step sees it: a fast screen draws more pictures than there are steps.
       jump ||= input.intent.jump;
+      faster ||= input.intent.faster;
       game.between = loop.advance(seconds);
       streaming.frame(seconds, {
         at: eye().at,
@@ -348,7 +351,7 @@ export async function createGame(
             heading: view.heading - aside,
             speed: car ? Math.abs(car.speed) : player.speed,
             lift: player.lift(game.between),
-            rush: car?.boost.on ? 1 : 0,
+            rush: car ? Number(car.boost.on) : player.rush * 0.8,
             eyes: cars?.eyes(game.between),
           },
           game.halted ? NO_LOOK : input.look,

@@ -149,11 +149,13 @@ describe("jumping", () => {
     expect(feet(game).y).toBeCloseTo(0, 1);
   });
 
-  it("cannot jump again in the air", async () => {
+  it("jumps again in the air only once", async () => {
     const game = await play(playground);
     hold(game, { jump: true }, 0.3);
+    hold(game, { jump: true }, 0.4);
     const height = feet(game).y;
-    hold(game, { jump: true }, 0.5);
+    expect(height).toBeGreaterThan(1.8);
+    hold(game, { jump: true }, 0.4);
     expect(feet(game).y).toBeLessThan(height);
   });
 });

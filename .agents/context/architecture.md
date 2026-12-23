@@ -124,7 +124,9 @@ be drawn with its neighbours.
   twice as long. Counts of draw calls, triangles and programs stay right.
 - The Three.js animation writes only the bones that change. What we add to a bone after it must be taken back before the next
   picture, or it adds up: `rest` in `Robot.tsx`, and `createMemory` in `player/bones.ts` for the visitor. The order there is: undo, clips,
-  `manner.ts` (lean, look, knees, slope), `pilot.ts` (hands with goggles and remote).
+  `manner.ts` (lean, look, knees, slope), `skid.ts` (the slide), `pilot.ts` (hands with goggles and remote). `trail.ts` reads the bones last.
+- On foot the light of the glowing legs (`player/legs.ts`) uses the uniforms of the car's tail lights. `Cars.tsx` lets go of them when
+  nobody drives.
 - `src/sim/streaming/` decides which floors and exhibits are there. The scene only follows its list.
 - What every building has is drawn for the whole city at once where possible: all doors are two draw calls, all name signs
   one.

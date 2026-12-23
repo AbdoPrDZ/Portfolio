@@ -150,6 +150,7 @@ export function ListeningRoom() {
           [
             ["walks", 1.3],
             ["runs", 8.6],
+            ["rushes", 21],
           ] as const
         ).map(([name, speed]) => (
           <li key={name}>
@@ -158,7 +159,7 @@ export function ListeningRoom() {
               className={button}
               onClick={() => {
                 const { ctx, joints } = enter();
-                const every = speed > 2 ? 0.34 : 0.56;
+                const every = speed > 9 ? 0.2 : speed > 2 ? 0.34 : 0.56;
                 for (let i = 0; i < 8; i++)
                   joints.step(
                     { loud: 0.3, side: i % 2 ? -0.1 : 0.1 },
@@ -168,6 +169,23 @@ export function ListeningRoom() {
               }}
             >
               {name}
+            </button>
+          </li>
+        ))}
+        {(["slides", "rushes"] as const).map((name) => (
+          <li key={name}>
+            <button
+              type="button"
+              className={button}
+              onClick={() => {
+                const { ctx, joints } = enter();
+                const now = ctx.currentTime + 0.02;
+                const loud = { slides: 0, rushes: 0, [name]: 0.4 };
+                for (let i = 0; i <= 10; i++) joints.speeds(loud, 1 - i / 10, now + i * 0.09);
+                joints.speeds({ slides: 0, rushes: 0 }, 0, now + 1);
+              }}
+            >
+              {name === "slides" ? "slides to a stop" : "air at the second speed"}
             </button>
           </li>
         ))}

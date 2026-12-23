@@ -2,7 +2,7 @@ import { packSounds, readSounds, type Sound } from "@/lib/audio/bank";
 import { createNoises } from "@/sim/noises";
 import { vec } from "@/sim/space";
 import { rotors } from "@/sound/drone";
-import { hum, MOVES, tap, whirr } from "@/sound/joints";
+import { hum, MOVES, rush, scrape, tap, whirr } from "@/sound/joints";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -141,6 +141,18 @@ describe("the joints of a robot", () => {
     const wave = hum();
     const steps = wave.map((value, i) => Math.abs(value - wave[(i + 1) % wave.length]!));
     expect(steps.at(-1)).toBeLessThan(Math.max(...steps.subarray(0, -1)) + 1e-6);
+  });
+  it("slide and rush without an end, and always the same", () => {
+    for (const make of [scrape, rush]) {
+      const wave = make();
+      expect(make()).toEqual(wave);
+      expect(Math.max(...wave.map(Math.abs))).toBeCloseTo(0.9, 2);
+      // Where it begins again it jumps no further than anywhere else.
+      const steps = wave.map((value, i) => Math.abs(value - wave[(i + 1) % wave.length]!));
+      expect(steps.at(-1)).toBeLessThanOrEqual(Math.max(...steps.subarray(0, -1)));
+    }
+    // Metal on stone is much brighter than air.
+    expect(toneOf(scrape())).toBeGreaterThan(toneOf(rush()) * 2);
   });
   it("sound like motors that get faster and slower again", () => {
     for (const { id, samples } of moves) {

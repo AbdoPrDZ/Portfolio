@@ -202,6 +202,8 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
     }
   }
 
+  /** The visitor sat in a car in the last picture. */
+  let drove = false;
   return {
     solid: solid.batch,
     glass: glass.batch,
@@ -277,7 +279,9 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
       // The headlights of the car that the visitor drives light up everything before it.
       const { uBeam, uBeamAt, uBeamTo, uBeamSide, uTail, uTailAt } = air.uniforms;
       uBeam.value = mine ? air.uniforms.uNight.value : 0;
-      uTail.value.z = 0;
+      // On foot this light belongs to the legs of the visitor.
+      if (!mine && drove) uTail.value.z = 0;
+      drove = mine !== null;
       if (mine) {
         const { at, heading, pitch } = mine.body.view(game.between);
         const [ahead, left] = [direction(heading), direction(heading + Math.PI / 2)];

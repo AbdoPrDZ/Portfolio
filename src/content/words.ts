@@ -5,8 +5,8 @@ export const words = {
     title: "How to move",
     keyboard: [
       ["W A S D or arrows", "Walk"],
-      ["Shift", "Run"],
-      ["Space", "Jump"],
+      ["Shift", "Run. Click it twice to go much faster"],
+      ["Space", "Jump. Press it again in the air for a long jump"],
       ["E", "Use what is in front of you"],
       ["T", "Talk to the robot"],
       ["Mouse, or J and L", "Look around. Click once to begin, Esc frees the mouse"],
@@ -19,7 +19,8 @@ export const words = {
     touch: [
       ["Left side", "Walk. Push further to run"],
       ["Right side", "Look around"],
-      ["Jump button", "Jump"],
+      ["Fast button", "Go much faster, and a second time to walk again"],
+      ["Jump button", "Jump. Press it again in the air for a long jump"],
       ["Blue button", "Use what is in front of you"],
       ["Name of the robot", "Talk to it"],
       ["Name of the building", "Choose a floor or a room"],
@@ -28,6 +29,7 @@ export const words = {
       ["Loudspeaker", "Sound on or off"],
     ],
     jump: "Jump",
+    fast: "Fast",
     /** The same in a car. */
     driving: {
       keyboard: [

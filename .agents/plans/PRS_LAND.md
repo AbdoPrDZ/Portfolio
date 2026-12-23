@@ -454,6 +454,8 @@ Files: `src/scene/skins/final.ts`, `src/scene/materials/`, `src/city/kit/` (`mod
 - 19.1g Two bodies for the visitor and the inhabitants (decision 38): `src/scene/people/person.ts`.
 - 19.1h Better movements of the visitor (decision 39): `src/scene/player/manner.ts`, `scripts/lib/stand.ts`.
 - 19.1i Sounds of moving robots (decision 40): `src/sound/joints.ts`.
+- 19.1j A second speed with light, a slide and a long jump (decisions 41, 42): `src/sim/player/gear.ts`, `src/scene/player/legs.ts`, `trail.ts`,
+  `skid.ts`.
 - 19.2 Asset pipeline: compressed models and textures, several detail levels, a licence record for each file.
 - 19.3 Quality levels that adapt to the computer.
 - 19.4 Compare with the approved look, side by side.

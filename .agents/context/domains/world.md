@@ -74,7 +74,9 @@ One city of six districts around a plaza, that a visitor can cross on foot or by
   (`src/ui/input/`) and gives it back when it closes. With the mouse in hand the view never turns by itself on foot.
 - `noises.take()` gives each noise once, to one listener. A second one would hear nothing.
 - A step is heard when the foot meets the ground (`PLANTS` in `Visitor.tsx`). Measure it again when the movements change.
-- What the visitor does with their body is only a picture (`manner.ts`). Where they are and how fast is decided in `src/sim/player/`.
+- `gear.ts` decides what a click on Shift means. The second speed and the long jump exist only outside: `player.step` gets the highest gear
+  that the place allows. A test level without buildings counts as outside.
+- What the visitor does with their body is only a picture (`manner.ts`, and `skid.ts` for the slide). Where they are and how fast is decided in `src/sim/player/`.
 - Rooms have no size or position in the data, on purpose: the building kit makes the layout. The cross-section on `/dev/map`
   is only a drawing.
 - The ground is made of plates of 60 m (`PLATE` in `streets.ts`). On one box as large as the city the physics lifts the feet

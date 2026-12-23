@@ -124,8 +124,12 @@ User decisions, 2026-12-23, seventh round, the visual redesign:
     curved eyes of blue light. The other has a clean helmet with an empty black visor and a round blue light in its chest. The
     visitor has the first one, and the inhabitants have both. Only the style of the pictures was taken.
 39. **The visitor moves with weight.** They stand at ease, lean into a start and a turn, brake against their speed, look where the
-    camera looks, give way in the knees when they land, and put their feet on the slope. Speeds and jumps stay as they were.
+    camera looks, give way in the knees when they land, and put their feet on the slope. Walking and running stay as fast as they were.
 40. **Robots are heard when they move**: small motors in their joints, and light plates under their feet. The sound is made in code.
+41. **There is a second speed on foot.** Shift clicked once runs, clicked twice goes much faster (21 m/s), and a third click walks. Then
+    the legs glow and light the ground, and streaks of light follow the body. The ground reflects both. It ends in a slide.
+42. **Space pressed again in the air is a long jump.** The second speed and the long jump are for the streets. They do not work in buildings
+    and elevators.
 
 Decisions 19 to 28 bring parts of phases 21, 22 and 25 forward. After phase 19 the order of decision 7 goes on, unless the owner
 says otherwise.

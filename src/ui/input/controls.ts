@@ -200,6 +200,7 @@ export function createControls(view: HTMLElement) {
             y: clamp(axis("forward", "back") - (stick?.dy ?? 0) * size, -1, 1),
           },
           run: held.has("run") || push > STICK.run,
+          faster: pressed.has("run"),
           jump: pressed.has("jump"),
           brake: held.has("jump"),
           horn: held.has("horn"),

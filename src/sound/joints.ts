@@ -99,6 +99,46 @@ export function hum() {
   return loudest(wave, 0.9);
 }
 
+/** Seconds of the sounds that go around: long enough that nobody hears them begin again. */
+const AROUND = 2.4;
+/** Its end goes over into its beginning. */
+function around(make: (time: number) => number) {
+  const [length, over] = [Math.round(AROUND * RATE), Math.round(0.2 * RATE)];
+  const all = Float32Array.from({ length: length + over }, (_, i) => make(i / RATE));
+  for (let i = 0; i < over; i++) {
+    const part = i / over;
+    all[i] = all[i]! * Math.sqrt(part) + all[length + i]! * Math.sqrt(1 - part);
+  }
+  return loudest(all.slice(0, length), 0.9);
+}
+
+/** Soles of metal that slide over stone: a rough noise that catches again and again, and a thin tone in it. */
+export function scrape() {
+  const random = randomly(23);
+  let [low, high, catches, ring] = [0, 0, 1, 0];
+  return around((time) => {
+    const noise = random();
+    low += (noise - low) * 0.34;
+    high += (low - high) * 0.1;
+    if (random() > 0.996) catches = 1.6;
+    catches += (0.75 - catches) * 0.0016;
+    ring += (noise - ring) * 0.02;
+    const tone = Math.sin(time * 2 * Math.PI * (1910 + ring * 420)) * 0.16;
+    return (low - high) * catches * 1.5 + tone * catches * (0.6 + 0.4 * Math.sin(time * 61));
+  });
+}
+
+/** The air beside somebody who is very fast: soft, and it comes and goes a little. */
+export function rush() {
+  const random = randomly(41);
+  let [soft, softer] = [0, 0];
+  return around((time) => {
+    soft += (random() - soft) * 0.13;
+    softer += (soft - softer) * 0.05;
+    return (soft - softer * 0.7) * (0.82 + 0.18 * Math.sin((time / AROUND) * Math.PI * 14));
+  });
+}
+
 /** Who moves: how loud it is heard, from which side, and how high the voice of their joints is. */
 export type Mover = { loud: number; side: number; tone?: number };
 export type Joints = ReturnType<typeof createJoints>;
@@ -120,6 +160,8 @@ export function createJoints(ctx: BaseAudioContext, player: Player, out: AudioNo
   soft.Q.value = 0.4;
   soft.connect(out);
   const turning = createVoice(ctx, player, soft, buffer(hum()), { soft: 0.07 });
+  const scraping = createVoice(ctx, player, out, buffer(scrape()), { soft: 0.035 });
+  const rushing = createVoice(ctx, player, out, buffer(rush()), { soft: 0.16 });
   let turn = 0;
 
   function single(own: AudioBuffer, loud: number, from: number, at: number, rate: number) {
@@ -155,8 +197,15 @@ export function createJoints(ctx: BaseAudioContext, player: Player, out: AudioNo
       turning.put(loud * clamp((speed - 0.25) / 3, 0, 1), 0, at);
       turning.pace(clamp(0.72 + speed * 0.11, 0.72, 1.35), at);
     },
+    /** Somebody slides on their soles, and somebody is faster than a run: from 0 to 1. */
+    speeds(loud: { slides: number; rushes: number }, part: number, at: number) {
+      scraping.put(loud.slides * part ** 0.6, 0, at);
+      scraping.pace(0.72 + part * 0.45, at);
+      rushing.put(loud.rushes * part, 0, at);
+      rushing.pace(0.7 + part * 0.5, at);
+    },
     end(at: number) {
-      turning.end(at);
+      for (const voice of [turning, scraping, rushing]) voice.end(at);
     },
   };
 }

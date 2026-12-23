@@ -5,6 +5,7 @@ import { land } from "@/city/data/land";
 import { plaza } from "@/city/data/plaza";
 import { frame, scatter } from "@/city/kit/flat";
 import { groundOf } from "@/city/kit/layout";
+import { EDGE_OF } from "@/city/kit/streets";
 import { acrossLake, draped, heightAt, softNormalAt, waterAt } from "@/city/kit/terrain";
 import {
   avenueBox,
@@ -227,9 +228,12 @@ describe("walking on slopes", () => {
         lowest = Math.min(lowest, y - heightAt([x, -z]));
       };
       for (const x of [0, 0.6, -0.6]) hold(game, { x, y: 1, run: true, jump: true }, 1.5, look);
+      // They may be in the middle of a long jump: let them come down.
+      hold(game, {}, 2, look);
       expect(lowest).toBeGreaterThan(-0.002);
       const { x, y, z } = feet(game);
       expect(y - heightAt([x, -z])).toBeLessThan(1.5);
+      expect(Math.hypot(x, z)).toBeLessThan(EDGE_OF(city));
     }
   });
 

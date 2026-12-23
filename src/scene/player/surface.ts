@@ -4,6 +4,8 @@ import { lit } from "@/scene/sky/air";
 
 /** 1 while the visitor is in a building. */
 export const isIndoors = { value: 0 };
+/** How much the legs shine, from 0 to 1, and how far the light has run up in them. */
+export const legs = { shine: { value: 0 }, runs: { value: 0 } };
 
 /**
  * Polished armour and dark metal. They are only what they mirror: outside the sky over a darker ground, and in a room its
@@ -38,8 +40,15 @@ const POLISHED = /* glsl */ `
     seen += directLight.color * sun * pow(meets, mix(320.0, 20.0, rough)) * mix(5.0, 0.6, rough);
   }
   outgoingLight = outgoingLight * (1.0 - metal * 0.8) * vMade.w + seen * (base + (1.0 - rough) * 0.75 * away) * vMade.w;
+  // Whoever runs has light in the legs. It runs up in them, and the armour beside it mirrors it.
+  float leg = uShine * smoothstep(1.02, 0.5, vHigh);
+  float wave = 0.72 + 0.28 * sin(vHigh * 17.0 - uRuns);
+  outgoingLight += vec3(0.05, 0.36, 1.0) * leg * wave * (0.22 + 1.5 * away + 0.5 * metal) * (0.35 + 0.65 * smoothstep(0.75, 0.0, vHigh));
   // A light is brightest where it looks at somebody.
-  outgoingLight = mix(outgoingLight, diffuseColor.rgb * mix(0.7, 1.7, facing) + vec3(0.25) * pow(facing, 9.0), vMade.z);
+  vec3 lamp = diffuseColor.rgb * mix(0.7, 1.7, facing) + vec3(0.25) * pow(facing, 9.0);
+  lamp = mix(lamp, vec3(0.3, 0.95, 1.35) * mix(1.6, 4.2, facing) * wave, leg);
+  float sole = leg * smoothstep(0.034, 0.012, vHigh);
+  outgoingLight = mix(outgoingLight, lamp, max(vMade.z, sole));
 }
 `;
 
@@ -49,14 +58,20 @@ export const visitorSurface = lit(new MeshLambertMaterial({ vertexColors: true }
   hasRooms: true,
   more(shader) {
     shader.uniforms.uIndoors = isIndoors;
+    shader.uniforms.uShine = legs.shine;
+    shader.uniforms.uRuns = legs.runs;
     shader.vertexShader = shader.vertexShader
       .replace(
         "attribute float room;",
-        `uniform float uIndoors; attribute vec4 ${MADE}; varying vec4 vMade;`,
+        `uniform float uIndoors; attribute vec4 ${MADE}; varying vec4 vMade; varying float vHigh;`,
       )
-      .replace("vRoom = room;", `vRoom = uIndoors; vMade = ${MADE};`);
+      .replace("vRoom = room;", `vRoom = uIndoors; vMade = ${MADE}; vHigh = position.y;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec4 vMade;")
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying vec4 vMade; varying float vHigh; uniform float uShine; uniform float uRuns;`,
+      )
       .replace("#include <opaque_fragment>", `${POLISHED}\n#include <opaque_fragment>`);
   },
 });

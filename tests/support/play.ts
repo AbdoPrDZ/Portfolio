@@ -21,6 +21,8 @@ export type Wish = {
   x?: number;
   y?: number;
   run?: boolean;
+  /** Shift was pressed just now. */
+  faster?: boolean;
   jump?: boolean;
   /** With a drone. */
   up?: boolean;
@@ -29,6 +31,7 @@ export type Wish = {
 /** Holds the same keys for some time. `each` is called after every picture. */
 export function hold(game: Game, wish: Wish, seconds: number, each?: () => void, frame = STEP) {
   const { x = 0, y = 0, run = false, jump = false, up = false, down = false } = wish;
+  const { faster = false } = wish;
   const pictures = Math.round(seconds / frame);
   for (let i = 0; i < pictures; i++) {
     game.frame(frame, {
@@ -37,6 +40,7 @@ export function hold(game: Game, wish: Wish, seconds: number, each?: () => void,
         ...NO_INPUT.intent,
         move: { x, y },
         run,
+        faster: faster && i === 0,
         jump: jump && i === 0,
         brake: jump || up,
         sink: down,

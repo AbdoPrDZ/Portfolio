@@ -5,7 +5,7 @@ import type { Game } from "@/sim/game";
 import type { Citizen, Doing } from "@/sim/crowd/citizen";
 import type { ElevatorState } from "@/sim/elevator/elevator";
 import type { Noise } from "@/sim/noises";
-import type { Motion } from "@/sim/player/player";
+import { SPEED, type Motion } from "@/sim/player/player";
 import { PEOPLE } from "@/sim/people";
 import type { Guide } from "@/sim/robot/guide";
 import { clamp, mix, place, toWorld, turnBetween, vec, type Vec3 } from "@/sim/space";
@@ -34,6 +34,9 @@ const MIX = {
   joints: 0.06,
   guide: 0.09,
   turn: 0.022,
+  /** Soles that slide on the ground, and the air at the second speed. */
+  scrape: 0.16,
+  rush: 0.1,
   water: 0.4,
   splash: 0.6,
   slides: 0.16,
@@ -62,6 +65,12 @@ const STRIDE = 0.75 * PEOPLE;
 /** What is heard of the joints when somebody begins something: the move, after how many seconds, and how fast. */
 const BEGINS: Partial<Record<Motion | Doing, readonly (readonly [MoveId, number, number])[]>> = {
   jump: [["push", 0, 1]],
+  // Both legs at once, and with everything they have.
+  leap: [
+    ["push", 0, 0.82],
+    ["push", 0.03, 1.24],
+  ],
+  slide: [["give", 0, 0.9]],
   sitDown: [["lower", 0.05, 1]],
   getUp: [["raise", 0, 1]],
   getIn: [["lower", 0, 1.35]],
@@ -307,6 +316,13 @@ export function createCityNoises(ctx: BaseAudioContext, out: AudioNode, sounds: 
     // While they walk, the legs are louder.
     const speed = seconds > 0 && isStill ? (turned + looked * 0.6) / seconds : 0;
     joints.turns(MIX.turn, Math.min(speed, 6), at);
+    const isSliding = motion === "slide";
+    const part = clamp(own.speed / SPEED.rush, 0, 1);
+    joints.speeds(
+      { slides: isSliding ? MIX.scrape : 0, rushes: isSliding ? 0 : MIX.rush * own.rush },
+      part,
+      at,
+    );
     Object.assign(was, { motion, heading, view: camera.heading });
   }
 

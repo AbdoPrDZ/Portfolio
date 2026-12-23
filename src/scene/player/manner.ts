@@ -45,7 +45,7 @@ export type Doing = {
 
 const STANDS: Motion[] = ["idle", "land", "sit"];
 const GOES: Motion[] = ["walk", "run"];
-const LEANS: Motion[] = ["idle", "land", "walk", "run", "jump", "fall"];
+const LEANS: Motion[] = ["idle", "land", "walk", "run", "slide", "jump", "leap", "fall"];
 const FEET: Motion[] = ["idle", "land", "walk", "run", "interact", "fly"];
 
 const UP = new Vector3(0, 1, 0);
