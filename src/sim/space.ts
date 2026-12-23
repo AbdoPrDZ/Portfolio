@@ -61,5 +61,11 @@ export const inside = (world: Vec3, origin: Vec3, heading: number): Vec3 => {
   return { x: dx * cos - dz * sin, y: world.y - origin.y, z: dx * sin + dz * cos };
 };
 
+/** A movement from 0 to 1 that begins and ends slowly. */
+export const soft = (part: number) => {
+  const t = clamp(part, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
 /** How much of the way to cover in this step, so that the result does not depend on the frame rate. */
 export const ease = (perSecond: number, seconds: number) => 1 - Math.exp(-perSecond * seconds);

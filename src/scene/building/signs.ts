@@ -2,9 +2,13 @@ import { BufferGeometry, CanvasTexture, Float32BufferAttribute, SRGBColorSpace }
 import type { Sign } from "@/city/kit/types";
 import { place, type Vec3 } from "@/sim/space";
 import type { Skin } from "@/scene/skins/base";
+import { drawProjectWall } from "./projectWall";
 
 /** For each metre. Street signs are read from nearer to them than their size asks for. */
 const PIXELS = 150;
+/** The panels of a project have much to read. */
+const FINE = 200;
+const pixelsOf = ({ kind }: Sign) => (kind === "project" ? FINE : PIXELS);
 const WIDTH = 2048;
 const GAP = 6;
 
@@ -79,12 +83,14 @@ function draw(paint: Paint, { kind, lines }: Sign, w: number, h: number, colours
  * by the browser with the font of the site.
  */
 export function signSheet(
-  all: { sign: Sign; ground: { at: Vec3; heading: number } }[],
+  /** A sign can have the look of its own building. */
+  all: { sign: Sign; ground: { at: Vec3; heading: number }; colours?: Skin["signs"] }[],
   skin: Skin,
 ) {
   let [x, y, row] = [0, 0, 0];
   const spots = all.map(({ sign }) => {
-    const [w, h] = [Math.round(sign.width * PIXELS), Math.round(sign.height * PIXELS)];
+    const pixels = pixelsOf(sign);
+    const [w, h] = [Math.round(sign.width * pixels), Math.round(sign.height * pixels)];
     if (x + w > WIDTH) [x, y, row] = [0, y + row + GAP, 0];
     const spot = { x, y, w, h };
     x += w + GAP;
@@ -98,14 +104,17 @@ export function signSheet(
   const paint = canvas.getContext("2d")!;
 
   const [positions, uvs, index]: [number[], number[], number[]] = [[], [], []];
-  all.forEach(({ sign, ground }, i) => {
+  all.forEach(({ sign, ground, colours = skin.signs }, i) => {
     const spot = spots[i]!;
     paint.save();
     paint.translate(spot.x, spot.y);
     paint.beginPath();
     paint.rect(0, 0, spot.w, spot.h);
     paint.clip();
-    draw(paint, sign, spot.w, spot.h, skin.signs);
+    if (sign.kind === "project") {
+      paint.scale(FINE, FINE);
+      drawProjectWall(paint, sign.lines, sign, skin.projectWall);
+    } else draw(paint, sign, spot.w, spot.h, colours);
     paint.restore();
 
     const first = positions.length / 3;

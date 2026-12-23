@@ -15,6 +15,7 @@ export function useGame(level: Level): Game | null {
       if (!current) return;
       current.camera.follow(!calm.matches);
       current.crowd.calm = calm.matches;
+      if (current.drones) current.drones.calm = calm.matches;
     };
     calm.addEventListener("change", turns);
     void createGame(level).then((created) => {

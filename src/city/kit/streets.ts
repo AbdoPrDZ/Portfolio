@@ -8,6 +8,7 @@ import {
   corners,
   distanceTo,
   entrance,
+  heights,
   onward,
   outdoorBoxes,
   sideDoor,
@@ -17,6 +18,8 @@ import type { Box, Point } from "../plan.ts";
 import type { Building, City, District } from "../schema.ts";
 import { footprint } from "./bays.ts";
 import { CONSOLE, KERB } from "./collision.ts";
+import { bedsOf, gardenOf, strip } from "./garden.ts";
+import { groundOf } from "./layout.ts";
 import { arc, flatRect, frame, lane, scatter, type Frame } from "./flat.ts";
 import { STREET_SIZES, type Paving, type Place, type StreetObject } from "./land.ts";
 import { isMeadow, raised, rocks, softNormalAt } from "./terrain.ts";
@@ -357,9 +360,19 @@ function squarePlace(district: District, { buildings, districts }: Ground): Plac
   pave("stone", except(cutAll(inside, [way, ...beds])));
   pave("bed", beds);
 
+  const random = scatter(district.id.charCodeAt(0));
   beds.forEach(({ x0, x1, z0, z1 }) => {
     const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
     const side = Math.sign(x);
+    // Tall grass along the two ways through the square, behind the bench, and a little of it under the tree.
+    const [near, end] = [side * 8.5, Math.sign(z) * 7];
+    for (const [area, step] of [
+      [rect(near + side * 0.15, near + side * 1.7, z0 + 0.2, z1 - 0.2), 0.52],
+      [rect(near + side * 1.9, side * (w - 4.9), end, end + Math.sign(z) * 1.1), 0.7],
+      [rect(x - 1.7, x + 1.7, z - 1, z + 1), 0.6],
+    ] as const)
+      for (const { role, size, ...to } of strip(area, { step, size: 0.95, bushes: 0 }, random))
+        place.objects.push(put(role, at(to.x, to.z), on(random), { size }));
     place.objects.push(put("tree", at(x, z), [0, -1], { kind: kindOf(district), size: 1.2 }));
     for (const [dx, dz] of [
       [-0.32, -0.34],
@@ -374,7 +387,7 @@ function squarePlace(district: District, { buildings, districts }: Ground): Plac
     const toMiddle = right(box.front).map((part) => -part * side) as unknown as Point;
     place.objects.push(
       put("bench", at(side * 7.7, z), toMiddle),
-      put("lamp", at(side * 7.8, z + Math.sign(z) * -3.6)),
+      put("lamp", at(side * 7.8, z + Math.sign(z) * -3.3)),
       put("bin", at(side * 7.7, z + 1.8)),
     );
   });
@@ -446,7 +459,9 @@ function apron(building: Building, district: District, { city, districts }: Grou
   const areas = cutAll(rect(-w - APRON, w + APRON, -d - APRON, d + APRON), [
     rect(-w, w, -d, d),
     rect(-GUIDE, GUIDE, d, d + APRON),
+    ...bedsOf(building),
   ]);
+  const beds = bedsOf(building).map((area) => flatRect(at, area));
   const pieces = areas.map((area) => flatRect(at, area));
   const line = [flatRect(at, rect(-GUIDE, GUIDE, d, d + APRON))];
 
@@ -479,6 +494,7 @@ function apron(building: Building, district: District, { city, districts }: Grou
   return [
     { of: "light", pieces },
     { of: "line", pieces: line },
+    ...(beds.length ? [{ of: "bed" as const, pieces: beds }] : []),
   ];
 }
 
@@ -681,6 +697,7 @@ export function landOf(ground: Ground): Place[] {
       building,
       ground.districts.find(({ id }) => id === building.id[0])!,
     );
+    aprons.objects.push(...gardenOf(building, heights(building, ground.city), groundOf(building)));
     aprons.paving.push(...(own?.paving ?? []));
     aprons.objects.push(...(own?.objects ?? []));
   }

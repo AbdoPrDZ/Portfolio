@@ -83,7 +83,7 @@ export function skyOf(sun: Sun): Sky & { paint: (from: number, to: number) => vo
 
   const direct = sunlight(isDay ? height : -height);
   // A low sun is weaker, and the eyes make up for a part of it.
-  const strength = isDay ? 4.1 * (1 + 0.75 * smooth(25 * DEGREE, 4 * DEGREE, height)) : MOONLIGHT;
+  const strength = isDay ? 4.6 * (1 + 0.75 * smooth(25 * DEGREE, 4 * DEGREE, height)) : MOONLIGHT;
   const colour = direct.map((value, c) => value * strength * (isDay ? 1 : MOON[c]!)) as Rgb;
 
   // Under the horizon there are no shadows, and just above it they would be endless.
@@ -93,9 +93,9 @@ export function skyOf(sun: Sun): Sky & { paint: (from: number, to: number) => vo
   const side = Math.sqrt(1 - up * up) / Math.max(1e-6, Math.hypot(from.x, from.z));
 
   const tint = day.map((value) => value / Math.max(weigh(day), 1e-9)) as Rgb;
-  const amount = mix(mix(0.62, 1.3, smooth(-2 * DEGREE, 22 * DEGREE, height)), 0.34, dark);
+  const amount = mix(mix(0.62, 1.26, smooth(-2 * DEGREE, 22 * DEGREE, height)), 0.34, dark);
   const above = tint.map((value, c) =>
-    Math.max(0, mix(1, mix(value, MOON[c]! * 1.5, dark), mix(0.36, 0.9, dark)) * amount),
+    Math.max(0, mix(1, mix(value, MOON[c]! * 1.5, dark), mix(0.2, 0.9, dark)) * amount),
   ) as Rgb;
   const onGround = colour.map((value) => value * Math.max(0, from.y)) as Rgb;
   const below = above.map((value, c) => value * 0.42 + onGround[c]! * 0.16) as Rgb;

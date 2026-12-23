@@ -5,8 +5,8 @@ import type { Controls } from "@/ui/input/controls";
 export function Prompt({ controls }: { controls: Controls | null }) {
   const offer = useHud((hud) => hud.offer);
   const device = useHud((hud) => hud.device);
-  // In a car the way out is in its own panel: here it would cover the car.
-  const isDriving = useHud((hud) => hud.drive !== null);
+  // In a car and in the goggles of a drone the way out is in their own panel: here it would cover the picture.
+  const isAway = useHud((hud) => hud.drive !== null || hud.offer?.id === "drone.land");
   const isTalking = useHud((hud) => hud.talk !== null);
   return (
     <div
@@ -15,7 +15,7 @@ export function Prompt({ controls }: { controls: Controls | null }) {
       // Just above the card of the robot, and otherwise near the feet of the visitor.
       className={`flex justify-center px-4 ${isTalking ? "pb-28 sm:pb-3" : "pb-28"}`}
     >
-      {offer && !isDriving && (
+      {offer && !isAway && (
         <button
           type="button"
           // Walking goes on with the same keys after a click.

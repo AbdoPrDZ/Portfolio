@@ -10,9 +10,12 @@ import { paintedBoxes } from "@/scene/paint";
 import type { Skin } from "@/scene/skins/base";
 import type { Mesh } from "three";
 import { stands } from "@/scene/sky/stands";
-import { distantSurface, groundSurface, ORDER, signSurface, surfacesOf } from "@/scene/surfaces";
+import type { PlacedBuilding } from "@/sim/levels/level";
+import { contactPicture } from "@/scene/materials/contact";
+import { greenSurface, pavedSurface } from "@/scene/materials/ground";
+import { distantSurface, ORDER, signSurface, surfacesOf } from "@/scene/surfaces";
 import { Foliage, grows } from "@/scene/foliage/Foliage";
-import { grassTexture, meadowGeometries, pavingGeometry, stoneTexture } from "./ground";
+import { meadowGeometries, pavingGeometry } from "./ground";
 import { objectsGeometry } from "./objects";
 
 const MODELS = "/assets/models/objects.glb";
@@ -30,16 +33,19 @@ function useFreed<T extends Record<string, { dispose(): void }>>(things: T) {
   return things;
 }
 
-function surfaces() {
-  const [stones, grass] = [stoneTexture(), grassTexture()];
-  return { stones, grass, stone: groundSurface(stones), green: groundSurface(grass) };
-}
+type LandProps = {
+  places: Place[];
+  /** They stand on it, and darken the ground around them. */
+  buildings: PlacedBuilding[];
+  skin: Skin;
+};
 
 /** All ground of the city: what is paved in one draw call, and what is green in some parts. */
-function Ground({ places, skin }: { places: Place[]; skin: Skin }) {
+function Ground({ places, buildings, skin }: LandProps) {
   const made = useFreed(
     useMemo(() => {
       const paving = places.flatMap((place) => place.paving);
+      const contact = contactPicture(places, buildings);
       return {
         paved: pavingGeometry(
           paving.filter(({ of }) => of !== "bed"),
@@ -49,9 +55,11 @@ function Ground({ places, skin }: { places: Place[]; skin: Skin }) {
           paving.filter(({ of }) => of === "bed"),
           skin,
         ),
-        ...surfaces(),
+        contact: contact.texture,
+        stone: pavedSurface(contact),
+        green: greenSurface(contact),
       };
-    }, [places, skin]),
+    }, [places, buildings, skin]),
   );
   const meadow = useMemo(() => meadowGeometries(skin), [skin]);
   useEffect(
@@ -137,10 +145,10 @@ function Skyline({ blocks, skin }: { blocks: Block[]; skin: Skin }) {
 }
 
 /** The ground of the city, its streets and squares, and everything that stands on them. */
-export function LandView({ places, skin }: { places: Place[]; skin: Skin }) {
+export function LandView({ places, buildings, skin }: LandProps) {
   return (
     <>
-      <Ground places={places} skin={skin} />
+      <Ground places={places} buildings={buildings} skin={skin} />
       <StreetSigns places={places} skin={skin} />
       {places.map(({ id, blocks }) => blocks && <Skyline key={id} blocks={blocks} skin={skin} />)}
       <Suspense>

@@ -70,12 +70,21 @@ export function buildReception(building: Building, core: Core): ReceptionPlan {
       : rect(a.x - half, a.x + half, a.z, b.z);
     return block(area, bottom, top, { material, level: 0, stops: "barrier" });
   };
-  const parts = [
-    box(0.1, 0.35, 0, 1.12, "wood", 1.7),
-    box(0.02, 0.45, 1.12, 1.18, "trim", 1.75),
-    box(-0.55, 0.1, 0.7, 0.76, "trim", 1.6),
-    box(-0.5, 0.1, 0, 0.7, "core", 1.6),
-  ];
+  const parts = building.finish
+    ? [
+        // A block of stone that floats on a line of light, with a top of wood and a lower place to work.
+        box(0.02, 0.4, 0.09, 1.08, "facade", 1.85),
+        box(0.1, 0.34, 0, 0.09, "lamp", 1.7),
+        box(-0.02, 0.46, 1.08, 1.14, "wood", 1.9),
+        box(-0.58, 0.02, 0.7, 0.76, "wood", 1.8),
+        box(-0.5, 0.02, 0, 0.7, "trim", 1.74),
+      ]
+    : [
+        box(0.1, 0.35, 0, 1.12, "wood", 1.7),
+        box(0.02, 0.45, 1.12, 1.18, "trim", 1.75),
+        box(-0.55, 0.1, 0.7, 0.76, "trim", 1.6),
+        box(-0.5, 0.1, 0, 0.7, "core", 1.6),
+      ];
 
   const ahead = direction(desk.heading);
   const seats: Placed[] = [

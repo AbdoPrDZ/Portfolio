@@ -18,6 +18,17 @@ export const MATERIALS = [
   "rail",
   "metal",
   "wood",
+  /** The heavy foot of a building, and what is as solid as that. */
+  "stone",
+  /** Strips of wood that stand side by side, on a wall or under a ceiling. */
+  "slats",
+  /** Wood over the heads of people in the open. At night it is lit from below. */
+  "soffit",
+  "carpet",
+  /** What gives light in a room: a strip in a ceiling, or a line in a wall. */
+  "lamp",
+  /** A thin line of cool light: the only technical sign that a building wears. */
+  "signal",
   /** The colour that a building and its robot have in common. */
   "accent",
 ] as const;
@@ -83,7 +94,8 @@ export const OBJECTS = ["couch", "armchair", "table", "plant", "rug", "bench"] a
 export type ObjectRole = (typeof OBJECTS)[number];
 export type Placed = Spot & { role: ObjectRole; level: number };
 
-export type SignKind = "building" | "directory" | "floor" | "room" | "street";
+/** The lines of a `project` are the id of the project and what the panel tells about it. */
+export type SignKind = "building" | "directory" | "floor" | "room" | "street" | "project";
 export type Sign = Spot & {
   kind: SignKind;
   level: number | "shell";

@@ -20,7 +20,7 @@ const STEP = 2;
 /** What each kind of tree in the data is. A second number, from its place, chooses between two of the same kind. */
 const TREES = ["oak", "beech", "fir"] as const;
 
-const GROWS: readonly StreetRole[] = ["tree", "bush", "hedge"];
+const GROWS: readonly StreetRole[] = ["tree", "bush", "grass", "hedge"];
 /** Whether something grows. Everything else is made or lies there. */
 export const grows = (role: StreetRole) => GROWS.includes(role);
 
@@ -30,9 +30,10 @@ const chance = ({ x, z }: { x: number; z: number }, more: number) => {
   return mixed - Math.floor(mixed);
 };
 
-function plantOf({ role, kind = 0, at }: StreetObject): { plant: Plant; twig: Twig } {
+function plantOf({ role, kind = 0, at }: StreetObject): { plant: Plant; twig: Twig | "grass" } {
   const second = chance(at, 1) < 0.5 ? 0 : 1;
   if (role === "hedge") return { plant: "hedge", twig: "laurel" };
+  if (role === "grass") return { plant: `grass-${second}`, twig: "grass" };
   if (role === "bush") return { plant: `laurel-${second}`, twig: "laurel" };
   const twig = TREES[kind % TREES.length]!;
   return { plant: `${twig}-${second}`, twig };
@@ -88,7 +89,7 @@ function createFoliage(objects: StreetObject[], { land }: Skin) {
     batch.setMatrixAt(id, matrixOf(object));
     const [one, other] = land.plants[twig].map((colour) => new Color(colour));
     batch.setColorAt(id, one!.lerp(other!, chance(object.at, 4)));
-    const size = object.role === "tree" ? (object.size ?? 1) : 0.8;
+    const size = { tree: object.size ?? 1, grass: 0.5 }[object.role as string] ?? 0.8;
     return { id, plant, at: object.at, size, version: "far" as Version };
   });
   // Together they are everywhere. Each one by itself is left out when nobody sees it.

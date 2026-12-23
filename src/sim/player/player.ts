@@ -1,3 +1,4 @@
+import { PEOPLE } from "../people.ts";
 import { STEP, type Moving } from "../loop.ts";
 import {
   add,
@@ -13,7 +14,7 @@ import {
 import type { World } from "../world.ts";
 import { createWalker, FLOATS } from "./walker.ts";
 
-export const VISITOR = { radius: 0.3, height: 1.75, eyes: 1.55 };
+export const VISITOR = { radius: 0.3, height: 1.75 * PEOPLE, eyes: 1.55 * PEOPLE };
 /**
  * Metres per second, chosen with the owner, who found 3.2 and then 4.6 slow for normal walking. Real people
  * are slower, but in a large city that feels like wading. At a run, 190 m between districts take 22 seconds.
@@ -43,6 +44,8 @@ export type Intent = {
   brake: boolean;
   /** In a car: the horn, for as long as it is held. */
   horn: boolean;
+  /** With a drone: down, for as long as it is held. `brake` is up. */
+  sink: boolean;
 };
 export const NO_INTENT: Intent = {
   move: { x: 0, y: 0 },
@@ -50,10 +53,13 @@ export const NO_INTENT: Intent = {
   jump: false,
   brake: false,
   horn: false,
+  sink: false,
 };
 
-export type Motion =
-  "idle" | "walk" | "run" | "jump" | "fall" | "land" | "interact" | "swim" | "float" | "drive";
+/** What they do while something else holds them: the seat of a car, a chair, or a drone that they fly. */
+export type Held =
+  "drive" | "walk" | "interact" | "sitDown" | "sit" | "getUp" | "getIn" | "getOut" | "fly";
+export type Motion = "idle" | "run" | "jump" | "fall" | "land" | "swim" | "float" | Held;
 type State = { at: Vec3; heading: number };
 
 export type Player = ReturnType<typeof createPlayer>;
@@ -74,8 +80,7 @@ export function createPlayer(world: World, start: State) {
   let sinceSafe = 0;
   /** How deep the water is where the visitor stands. */
   let deep = 0;
-  /** Sits in a car. */
-  let sits = false;
+  let held: Held | null = null;
 
   const put = (at: Vec3) => {
     state.now.at = { ...at };
@@ -88,25 +93,25 @@ export function createPlayer(world: World, start: State) {
     state.before = { at: { ...to.at }, heading: to.heading };
     velocity = { x: 0, y: 0, z: 0 };
     safe = [to];
-    sits = false;
+    held = null;
   }
 
   return {
     teleport,
 
-    /** Moved by a car: on its seat, or on the way to it. */
-    sit(to: State, isSeated: boolean) {
+    /** Moved by a car or by a chair: on its seat, or on the way to it. */
+    sit(to: State, doing: Held | null) {
       put(to.at);
       state.now.heading = to.heading;
       velocity = { x: 0, y: 0, z: 0 };
       grounded = true;
       deep = 0;
       interacting = 0;
-      sits = isSeated;
+      held = doing;
     },
     /** On their own feet again, where they are. */
     stand() {
-      sits = false;
+      held = null;
       safe = [{ at: { ...state.now.at }, heading: state.now.heading }];
       sinceSafe = 0;
     },
@@ -207,6 +212,10 @@ export function createPlayer(world: World, start: State) {
     get speed() {
       return Math.hypot(velocity.x, velocity.z);
     },
+    /** In metres per second. While something else moves them it is 0. */
+    get velocity(): Readonly<Vec3> {
+      return velocity;
+    },
     get grounded() {
       return grounded;
     },
@@ -215,7 +224,7 @@ export function createPlayer(world: World, start: State) {
       return Math.min(deep, FLOATS);
     },
     get motion(): Motion {
-      if (sits) return "drive";
+      if (held) return held;
       const speed = Math.hypot(velocity.x, velocity.z);
       if (!grounded)
         return velocity.y > 1

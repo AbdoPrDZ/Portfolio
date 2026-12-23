@@ -11,6 +11,7 @@ import {
   headingTo,
   mix,
   mixVec,
+  soft,
   turnBetween,
   type Vec3,
 } from "../space.ts";
@@ -104,6 +105,8 @@ export type Citizen = {
     since: number;
   };
 };
+/** Seats that somebody has, or is on the way to. On a seat with nobody's name sits the visitor. */
+export type Taken = Map<Seat, Citizen | null>;
 export type Look = { colours: number; size: number; pace: number; style: "walk" | "stroll" };
 
 const between = (random: () => number, from: number, to: number) => mix(from, to, random());
@@ -119,8 +122,7 @@ export function createCitizen({
 }: {
   id: number;
   area: Area;
-  /** Seats that somebody has, or is on the way to. */
-  taken: Map<Seat, Citizen>;
+  taken: Taken;
   random: () => number;
   start: Stand | Seat;
   look: Look;
@@ -550,11 +552,6 @@ export function createCitizen({
   if (isSeat) taken.set(start, self);
   return self;
 }
-
-const soft = (part: number) => {
-  const t = clamp(part, 0, 1);
-  return t * t * (3 - 2 * t);
-};
 
 export function startTalk(one: Citizen, other: Citizen, seconds: number) {
   const talk: Talk = { people: [one, other], speaks: 0, turn: 3, left: seconds };

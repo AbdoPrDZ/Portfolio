@@ -5,6 +5,7 @@ import { buildingBox, corners, heights, outdoorBoxes, sideDoor } from "../plan.t
 import type { Building } from "../schema.ts";
 import { coreOf, hasHall, INNER, LOBBY, SLAB, STAIRS, STRIP } from "./core.ts";
 import { openBay } from "./bays.ts";
+import { fittingsOf } from "./fittings.ts";
 import { freeSpots, obstacles, touch } from "./free.ts";
 import { buildReception } from "./reception.ts";
 import { buildRooms, hallHole } from "./rooms.ts";
@@ -13,6 +14,7 @@ import { buildShell } from "./shell.ts";
 import { buildCore, ELEVATOR_DOOR, shaftHoles, stairHole } from "./stairs.ts";
 import { heightAt } from "./terrain.ts";
 import type { Climb, Layout, Part, Placed, Rect, RoomPlan, Sign } from "./types.ts";
+import { projectWalls } from "./walls.ts";
 
 /** Half the ground that a robot needs to stand somewhere. */
 const ROOM = 0.6;
@@ -130,7 +132,6 @@ export function makeLayout(building: Building): Layout {
     beside ?? null,
   );
   parts.push(...shell.parts);
-
   const elevators = shafts.map((area, index) => ({
     index,
     at: middle(area, 0),
@@ -155,6 +156,8 @@ export function makeLayout(building: Building): Layout {
       }),
     ),
   ];
+  const hole = hall ? hallHole(core) : null;
+  parts.push(...fittingsOf({ building, core, levels, roof, rooms, doors, parts, hole }));
   const bays = [...reception.bays, ...upper.flatMap((floor) => floor.bays)];
   if (track && beside) {
     // Beside the door and out of the way: there the robot stands while the visitor is outside.
@@ -252,6 +255,10 @@ export function makeLayout(building: Building): Layout {
       lines: [plan.name],
     });
   }
+
+  const walls = projectWalls(building, rooms, levels);
+  parts.push(...walls.parts);
+  signs.push(...walls.signs);
 
   const layout: Layout = {
     building,

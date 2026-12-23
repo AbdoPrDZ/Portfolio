@@ -26,7 +26,7 @@ Which files this folder may hold, and what belongs in each. Changes only when th
 | File | Create it when |
 |---|---|
 | `performance.md` | The rules about drawing and measuring outgrow `architecture.md`, "How it is drawn" |
-| `art-direction.md` | The owner has chosen a look (phase 18). Short rules, with a link to the art guide |
+| `art-direction.md` | The owner has approved the finished place (phase 19). Short rules, with a link to the art guide |
 | `infrastructure.md` | Hosting is chosen (phase 29) |
 | A new file in `domains/` | A subject has its own rules that several phases depend on. Never one per building |
 

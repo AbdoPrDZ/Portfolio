@@ -11,12 +11,14 @@ Tick a box when the task is done **and** its tests pass. Status per phase:
 goes from phase to phase without waiting. Real reasons to stop: the choice of a look (phase 18), money, a new dependency,
 publishing, or something only the owner knows. What the owner should look at is collected under "Waiting on the user".
 
-**Stopped on 2026-12-23** at the wish of the owner, after the repairs of phase 10. Everything is built and tested up to phase 12.
+**Since 2026-12-23 phases 18 and 19 come before phase 13.** The owner asked for a new look in one finished place first
+(blueprint, decisions 30 to 37). No other building is redesigned before they approve it.
 
 **Version 0.1.0** was made on 2026-12-23 at the wish of the owner: readme, changelog, commit and the tag `v0.1.0`. The owner
-made the public repository `AbdoPrDZ/Portfolio` on the same day. The version is not pushed, and the site is not online.
+made the public repository `AbdoPrDZ/Portfolio` on the same day, pushed the version, and put the site online with Docker.
 
-**Next step:** close every other 3D page, then run `npm run measure -- city --only=work` and `--only=way`, and `measure` in b1 to b4, f1 and
+**Next step:** the owner looks at the finished place (phase 19) and approves it or says what to change. After that, the order of
+the art guide, part "What comes after". Still open from before: close every other 3D page, then run `npm run measure -- city --only=work` and `--only=way`, and `measure` in b1 to b4, f1 and
 f2. With good times, tick "Tests" and "Every phase" in phases 10 to 12. Then phase 13: its drafts and a list of what is missing are in
 `.agents/knowledge/private/drafts-phase-13/README.md`.
 
@@ -51,8 +53,8 @@ f2. With good times, tick "Tests" and "Every phase" in phases 10 to 12. Then pha
 
 | # | Phase | Status | Started | Finished |
 |---|---|---|---|---|
-| 18 | Art direction | not started | | |
-| 19 | The reference place | not started | | |
+| 18 | Art direction | in progress (guide written; waiting on the word of the owner) | 2026-12-23 | |
+| 19 | The reference place | in progress (built and tested; waiting on the word of the owner) | 2026-12-23 | |
 | 20 | Architecture and materials | not started | | |
 | 21 | Light, sky, day and night | not started | | |
 | 22 | Landscape and street life | not started | | |
@@ -700,23 +702,41 @@ None yet.
 
 ## Phase 18: Art direction
 
-- [ ] 18.1 Collect references with the owner: architecture, light, robots, games they find beautiful.
-- [ ] 18.2 Make three different looks for the plaza and one reception, rendered from the real scene, by day and by night.
-- [ ] 18.3 The owner chooses one, or combines them.
-- [ ] 18.4 Write the art guide: shapes, materials, colours, light, signs, district styles, what to avoid.
+- [x] 18.1 Look at everything that exists, from fixed places and at several hours, and write down what is strong and what is weak.
+- [x] 18.2 Take over the direction that the owner gave (decision 31), instead of three looks to choose from.
+- [x] 18.3 Show the direction in the running city, in the finished place of phase 19, not as separate pictures.
+- [x] 18.4 Write the art guide: shapes, materials, colours, light, signs, district styles, what to avoid.
 - [ ] 18.5 Design the robot and the visitor as drawings before any model is made; the owner chooses.
 - [ ] 18.6 Set a budget per object, and rules for asset licences and file sizes.
-- [ ] Tests: the three looks run in the browser within budget, not only as pictures.
+- [ ] Tests: the look runs in the browser within budget, not only as pictures.
 - [ ] Done when: the owner has approved the art guide, and it is recorded as a user decision in the blueprint.
 - [ ] The plan's "Every phase" checks
 
 ### Phase 18 notes
 
-None yet.
+2026-12-23:
+
+- **What was there** (18.1): 23 fixed views at four hours, taken before anything was changed. Strong: light, sky, land, the exhibits. Weak: every
+  building was a white box with blue lines, surfaces were flat, rooms were bright and empty, the interface covered the picture.
+- **The direction** (18.2) is decision 31: stylized architectural realism. It is written down in the
+  [art guide](../blueprints/PRS_LAND.art.md) with materials, light, planting, signs, parts, budgets and a roadmap (18.4).
+- 18.3: it is shown in the running city, on the square of Enterprise Systems and in the ERP & Odoo Tower.
+- 18.5 went another way: the owner sent pictures, and the bodies were made after them (decisions 37 and 38). It is ticked when the owner
+  says that they are what they wanted.
+- 18.6: the budgets are in the art guide. The licence rule is as before. It is ticked when the owner approves the guide.
 
 ## Phase 19: The reference place
 
-- [ ] 19.1 Bring the plaza and the ERP & Odoo Tower reception to final quality: materials, light, furniture, planting, Ledger.
+- [ ] 19.1 Bring one place to final quality: the square of Enterprise Systems, and the ERP & Odoo Tower with its form, its entrance and all of its rooms.
+- [ ] 19.1a A way to every floor and room: a list, lights on the floor, and an elevator that goes there by itself.
+- [ ] 19.1b One project exhibition (J-ERP): introduction, stack, architecture, pictures, links to GitHub and a demo.
+- [ ] 19.1c A small interface that shows only what is needed.
+- [ ] 19.1d People, seats, car doors, lights and the view through the own eyes, as the owner asked while looking at it.
+- [ ] 19.1e Drones over the city, and one to fly with goggles and a remote (decision 36): `src/sim/drone/`, `src/scene/drone/`.
+- [ ] 19.1f A new body for the guides (decision 37): `src/scene/robot/body.ts`.
+- [ ] 19.1g Two bodies for the visitor and the inhabitants (decision 38): `src/scene/people/person.ts`.
+- [ ] 19.1h Better movements of the visitor (decision 39): `src/scene/player/manner.ts`, `scripts/lib/stand.ts`.
+- [ ] 19.1i Sounds of moving robots (decision 40): `src/sound/joints.ts`.
 - [ ] 19.2 Asset pipeline: compressed models and textures, several detail levels, a licence record for each file.
 - [ ] 19.3 Quality levels that adapt to the computer.
 - [ ] 19.4 Compare with the approved look, side by side.
@@ -726,7 +746,61 @@ None yet.
 
 ### Phase 19 notes
 
-None yet.
+2026-12-23. The prototype is built. **It waits for the word of the owner, and no other building is redesigned before that.**
+
+- **Street and square** (19.1): stone slabs with joints, thin lines instead of blue bands, plant beds, tall grass, benches, lamps, soft shade
+  under everything.
+- **The tower**: its own outline from shelves, blades and framed boxes, a glass hall in the middle, an entrance roof with wood and lamps, a
+  roof terrace. No wall, path or floor plan changed.
+- **All its floors** have ceilings with light, wood, terrazzo and carpet. The light of each room is worked out from the plan.
+- b2, b3 and b4 have only the new materials. Their form is as before.
+- **The way to a floor** (19.1a): a list of floors and rooms, lights on the ground, and the elevator goes there by itself.
+- **J-ERP** (19.1b): introduction, stack, architecture, pages of the app, what exists today, decisions, and a link to GitHub. Two things are missing
+  because nobody has them yet: real pictures (drawings made from the code stand there, and say so) and a live demo.
+- **Interface** (19.1c): one row of small buttons, a head line inside buildings, and offers only when there is something to do.
+- **Asked for by the owner on the way** (19.1d): larger people, sitting, getting in and out through the car door, two headlights,
+  light of the car on the ground, swimming, own eyes with V, a closed car floor.
+- **Drones** (19.1e): nine ways over the city, and eight places to start one. The pilot stands with goggles and remote. Walls,
+  roofs and trees stop it, and it flies home by itself.
+- **Guides** (19.1f): a body made in code after the picture of the owner. The picture itself is not used.
+- **Visitor and inhabitants** (19.1g): two bodies made in code after two pictures of the owner. The visitor has the one with the blue eyes,
+  the inhabitants have both in nine colourings. The visitor has 21,000 triangles, an inhabitant 4,450 near and 1,060 far away. The mannequin
+  of the library is gone, only its skeleton and movements are left.
+- **Movements** (19.1h): everybody stood like a fighter. Now they stand at ease, and also sit down from there. The visitor leans into starts and
+  turns, needs a moment to stop and to get up after a jump, looks where the camera looks, looks around when nothing happens, and puts
+  their feet on slopes. Speeds, jumps and collision are the same. With reduced motion only the clips are shown.
+- **Sounds** (19.1i): motors in the joints and a light tap of plates, for steps, sitting, standing up, jumping, landing, reaching and turning.
+  Made in code (`src/sound/joints.ts`), so no file and no licence. `/dev/sound` plays each one. Nobody has listened to it yet but the tests:
+  the owner has to say whether it sounds right.
+- Found on the way: steps were silent through the own eyes, because a hidden figure did not move. Repaired.
+- **Browser tests** run with 4 pages at once instead of 6, and wait longer. Six 3D pages on this graphics chip make the city about four times
+  slower, and a test then looked for an open door before the door had its time.
+- 19.2 and 19.3 are only begun: compressed pictures, two levels of detail and a licence record exist, and the sharpness adapts to the
+  computer. Quality levels to choose from do not exist yet.
+- **Compared** (19.4): the same 23 views before and after. No layout or collision change: the 200 automatic visits pass.
+- Found while measuring: a key press that belongs to no element broke the panel of the clock. Repaired in `TimeOfDay.tsx`.
+
+**Speed**, on the computer of the owner (Intel UHD 630, 1920 x 1080), while another browser of the owner used 6 to 14 % of the graphics chip:
+
+| What | City | Tower | Interim limit | Full limit (phase 19) |
+|---|---|---|---|---|
+| Draw calls, at most | 125 | 178 | 140 | 200 |
+| Triangles, at most | 711k | 866k | 700k | 1M |
+| Typical picture | 15.0 ms | 20.5 ms | 12.5 ms | |
+| Busiest place | 18.8 ms | 25.7 ms | 16.67 ms | 60 pictures a second |
+| Programs that come late | 0 | 0 | 0 | 0 |
+| Download before walking | 4.9 MB | 4.9 MB | 10 MB | 15 MB |
+| Download for floors on the way | 0 | 1.5 MB | 3.5 MB | 5 MB |
+| Memory after ten rounds | +7.0 % | +7.0 % | +10 % | |
+
+- **The times miss their limit.** Counts, downloads and late programs are inside the full budget of this phase.
+- With the screen's own rhythm, as for a visitor, it is 54 to 57 pictures a second in full sharpness: street 56.6, door 56.4, hall 55.6,
+  J-ERP room 54.2. On the way, 6 % of the pictures in the city and 10 % in the tower come one step late.
+- Old and new in turns on the same day: hall 19.4 and 22.1 ms, J-ERP room 15.1 and 19.6, door 13.0 and 17.7, walking 13.3 and 15.8, street 14.4
+  and 16.4. So the new look costs 2 to 5 ms.
+- Tried and not taken: less texture filtering (no difference) and no smooth edges (up to 3 ms, but it looks worse).
+- One shape more is in memory after the second round in the city, and then the number stays the same for nine rounds. It is something that was seen
+  later for the first time, not a leak.
 
 ## Phase 20: Architecture and materials
 
@@ -960,6 +1034,22 @@ None yet.
 | 2026-12-23 | 12 | The giant circuit is a flow line with parts as its stations | No fifth special exhibit is needed |
 | 2026-12-23 | 29 | Version 0.1.0 with readme, changelog and tag, before phase 13 | Asked by the owner. It is a version on this computer, not a publication |
 | 2026-12-23 | 29 | Pr's Land is under the GNU GPL, version 3 | The owner added the file `LICENSE` |
+| 2026-12-23 | 18, 19 | These phases come before phase 13 | The owner asked for one finished place first (decisions 30 to 33) |
+| 2026-12-23 | 18 | The direction comes from the owner. No three looks to choose from | They described it: stylized architectural realism, daylight, little blue and cyan |
+| 2026-12-23 | 19 | A building says `finish: "crafted"` and gets new parts of the kit. The others keep their form | One place can be finished without touching 23 others |
+| 2026-12-23 | 19 | B2, B3 and B4 have the new materials, but their old form | They stand on the same square. White plastic beside stone would spoil the picture |
+| 2026-12-23 | 19 | The light of rooms is worked out from the floor plan when a building is loaded. No new light in the scene, and no screen effects | Every light and every pass over the picture costs time in each picture |
+| 2026-12-23 | 19 | Picture places without a picture show a drawing made from the code of the project, and say so | Rule 18: never an invented screenshot |
+| 2026-12-23 | 19 | People are 1.18 times as large, instead of smaller furniture | The owner said that people look small. Doors and seats fit them now |
+| 2026-12-23 | 19 | V changes between the own eyes and the view from behind, on foot, in the car and with the drone | Asked by the owner |
+| 2026-12-23 | 19 | Near things are drawn first, and flat ground reflects only where it can be seen | It saves time on the graphics card without changing the picture |
+| 2026-12-23 | 19, 23 | The guides have a new body on the old skeleton, after a picture from the owner | Decision 37. The picture has a watermark and no licence, so it is a model of our own |
+| 2026-12-23 | 19 | Drones: nine on fixed ways and eight to fly. They use the paint of the cars | Decision 36. A way that is a function of time costs nothing and can be tested whole |
+| 2026-12-23 | 19 | A pilot sees through the drone first, and V shows it from behind. A drone never enters a building | The owner asked for goggles with a camera. Rooms load around a visitor on foot |
+| 2026-12-23 | 19, 23 | The owner sent two pictures and wrote "or this", then "use them both". The visitor has the body with the blue eyes, the inhabitants have both | Decision 38. One word in `src/scene/player/figure.ts` changes it |
+| 2026-12-23 | 19, 23 | Better movements are added to the clips and change no speed | Speeds were chosen with the owner before, and every automatic visit depends on them |
+| 2026-12-23 | 19 | Robot sounds are calculated, not recorded | A motor has to follow the speed of its step, and nothing has to be downloaded |
+| 2026-12-23 | 19 | C goes down, not Ctrl | Ctrl with W closes the page in a browser |
 
 ## Waiting on the user
 
@@ -967,7 +1057,7 @@ None yet.
 |---|---|---|
 | Go through `.agents/knowledge/private/github-cleanup.md`, first row first. **Do this now, it does not depend on the project** | Sending visitors to GitHub (29.6) | Repository links are left out |
 | Project pictures and recordings, from the list in `media/README.md`, at any time | 29.7 | Each place keeps its finished fallback |
-| Two free packs without a direct link (Asset Guide, "Downloads by hand") | More choice in phases 18 and 23 | The downloaded packs are enough |
+| One free pack without a direct link (Asset Guide, "Downloads by hand") | More street details in phase 22 | The downloaded packs are enough |
 | Answers to the conflicts in `gaps.md`: years of experience, result figures | 0.3 | Dates are shown, figures are not |
 | The state of 17 projects (list in `gaps.md`): released, in development, research or learning | Their label on the site | No state is mentioned |
 | A read through `/portfolio`: is every sentence right? | The first public release | The texts stay as they are, from the knowledge folder |
@@ -975,18 +1065,21 @@ None yet.
 | Names of other clients that must never appear, for `private/check-names.json` | A complete name check | Only the names found in the sources are looked for |
 | What to do with the draft in `.agents/pre-bueprints/` | Nothing now | It is git-ignored and stays local |
 | Walk, run and jump on `/city`: does it feel right? Speed, camera, height of a jump | Fine-tuning at any time | The values stay as measured |
-| Look at the 24 robots on `/dev/robots`, and listen to one: do they look and sound right? | Changes before every building gets its robot | They stay; the final robots are chosen in Stage 2 |
+| Look at the 24 guides on `/dev/robots` with their new body, and listen to one: do they look and sound right? | Changes before every building gets its robot | They stay |
 | **Walk from the plaza to the ERP & Odoo Tower on `/city`, and through all its floors with Ledger** (9.7). May the other buildings be built this way? | "Done when" of phase 9; corrections for all buildings at once | The work goes on this way, and corrections come later into the kit |
 | Drive the car on `/city`: speed, steering, drift and boost. Do they feel right? | Fine-tuning at any time | The values stay as they are |
-| Look at the inhabitants in the streets and in the buildings: are they what you wanted? Enough of them? | Changes in number, looks and movements | They stay as they are |
+| Look at the visitor and at the inhabitants with their two new bodies: are they what you wanted? Should the visitor have the other one? Enough of them? | Changes in number, looks and movements | They stay as they are |
 | **Close other 3D pages before the next `measure`**, or say when the computer is free | The times of phases 10 to 12 | They stay open |
-| Listen to the city and the car: do the sounds feel real? What is too loud or too quiet? | The rest of 10C.9 | They stay as measured |
+| Listen to the city, the car and the joints of the robots: do the sounds feel real? What is too loud or too quiet? | The rest of 10C.9 | They stay as measured |
 | Press Escape once while the mouse turns the view: is the mouse free again? | A check that no test can do | It is taken as working |
 | Look at water, light and night on `/city`, and at the new car: is it what you wanted? | "Done when" of phases 10B and 10C | They stay as they are |
 | Read the lines of Relay, Link, Index, Servo and Ohm **aloud**, or listen to them on a tour | "Tests" of phase 11 | They stay as they are |
 | Play with the car on the test track of the Robotics Workshop: is it fun, and clear without help? | Fine-tuning at any time | It stays as it is |
-| **Before the first push:** the repository is public. May `.agents/knowledge/` (profile, open questions, conflicts between the CVs) be read by everybody? | The first push | The version stays on this computer |
-| Hosting and address of the site | 29.3, 29.6 | The site is not online |
+| The repository is public and pushed, with `.agents/knowledge/` in it (profile, open questions, conflicts between the CVs). Is that what you want? | Nothing now | It stays as it is |
+| **Walk from the street to the ERP & Odoo Tower and through all its floors. Is this the look of the whole city?** | "Done when" of phases 18 and 19, and every other building | Nothing else is redesigned |
+| Fly the drone from the plaza: speed, height, turning. Does it feel right? | Fine-tuning at any time | The values stay as they are |
+| Pictures of J-ERP, or a yes to run it on this computer and take them | The picture places of the project exhibition | They show drawings made from its code |
+| The address of a live demo, if a project has one | The demo link in its exhibition | No link is shown |
 
 ## Notes
 

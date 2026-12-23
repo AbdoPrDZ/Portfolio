@@ -5,7 +5,7 @@ import type { Player } from "./player";
 /** Where the visitor hears from: their own place, turned as they look. */
 export type Listener = { at: Vec3; heading: number };
 export const listenerOf = (game: Game): Listener => ({
-  at: game.player.view(game.between).at,
+  at: game.eye(game.between).at,
   heading: game.camera.heading,
 });
 

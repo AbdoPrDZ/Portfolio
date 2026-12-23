@@ -18,6 +18,7 @@ export const CAR_PARTS = [
   "signal",
   "mirror",
   "glass",
+  "leather",
 ] as const;
 export type CarPart = (typeof CAR_PARTS)[number];
 

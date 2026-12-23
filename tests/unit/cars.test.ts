@@ -4,7 +4,7 @@ import { STEP } from "@/sim/loop";
 import type { StopId } from "@/city/kit/roads";
 import type { Game } from "@/sim/game";
 import { cityLevel } from "@/sim/levels/city";
-import { add, direction, groundDistance, headingTo, turnBetween, vec } from "@/sim/space";
+import { add, direction, groundDistance, headingTo, place, turnBetween, vec } from "@/sim/space";
 import { describe, expect, it } from "vitest";
 import { feet, hold, play, randomFrom, walkTo } from "../support/play";
 
@@ -36,9 +36,20 @@ async function inCar(id = "p") {
   hold(game, {}, 0.2);
   expect(game.offer?.id).toBe(`car.${id}`);
   game.interact();
-  hold(game, {}, 0.6);
+  settle(game);
   expect(cars.mine?.id).toBe(id);
   return { game, cars, car };
+}
+
+/** Until nobody is on the way into a car or out of it. Says how many seconds that took. */
+function settle(game: Game, most = 4) {
+  let seconds = 0;
+  do {
+    hold(game, {}, STEP);
+    seconds += STEP;
+  } while (game.cars!.boards && seconds < most);
+  expect(seconds, "gets in or out in time").toBeLessThan(most);
+  return seconds;
 }
 
 describe("getting in and out", () => {
@@ -53,11 +64,13 @@ describe("getting in and out", () => {
     expect(groundDistance(feet(game), car.body.at)).toBeGreaterThan(CAR.side);
     expect(game.offer?.id).toBe("car.p");
     game.interact();
+    settle(game);
     hold(game, {}, 0.6);
     expect(game.player.motion).toBe("drive");
     expect(groundDistance(feet(game), car.body.at)).toBeLessThan(0.5);
     game.interact();
-    hold(game, {}, 0.8);
+    settle(game);
+    hold(game, {}, 0.4);
     expect(game.cars!.mine).toBeNull();
     expect(game.player.motion).toBe("idle");
     const away = groundDistance(feet(game), car.body.at);
@@ -65,6 +78,62 @@ describe("getting in and out", () => {
     expect(away).toBeLessThan(4);
     walkTo(game, start, { seconds: 8 });
     expect(groundDistance(feet(game), start)).toBeLessThan(0.5);
+  });
+
+  it("goes through an open door, from every side of the car", async () => {
+    for (const [name, x, z] of [
+      ["left", 2.4, 0],
+      ["right", -2.4, 0],
+      ["front", 0.4, CAR.front + 1.2],
+      ["back", 0.4, CAR.rear - 1.2],
+    ] as const) {
+      const game = await play(level);
+      const cars = game.cars!;
+      const car = cars.all.find(({ id }) => id === "p")!;
+      const beside = place(vec(x, 0.05, z), car.body.at, car.body.heading);
+      game.teleport({ at: beside, heading: headingTo(beside, car.body.at) });
+      hold(game, {}, 0.2);
+      expect(game.offer?.id, name).toBe("car.p");
+      game.interact();
+      let widest = 0;
+      const did = new Set<string>();
+      for (let time = 0; time < 4 && (cars.boards || time < 0.1); time += STEP) {
+        hold(game, {}, STEP);
+        did.add(game.player.motion);
+        widest = Math.max(widest, car.doors.left.now, car.doors.right.now);
+      }
+      expect(widest, name).toBe(1);
+      expect(did, name).toContain("getIn");
+      hold(game, {}, 0.6);
+      // Both doors are closed before anybody can drive away with an open one.
+      expect([car.doors.left.now, car.doors.right.now], name).toEqual([0, 0]);
+      expect(cars.mine, name).toBe(car);
+      game.interact();
+      expect(settle(game), name).toBeLessThan(2.2);
+      hold(game, {}, 0.6);
+      expect(cars.holds, name).toBe(false);
+      expect(blocks.isFree(feet(game).x, feet(game).z, 0.3), name).toBe(true);
+      expect([car.doors.left.now, car.doors.right.now], name).toEqual([0, 0]);
+    }
+  });
+
+  it("is faster for somebody who already wants to drive", async () => {
+    const times = [];
+    for (const wish of [{}, { y: 1 }]) {
+      const game = await play(level);
+      const car = game.cars!.all.find(({ id }) => id === "p")!;
+      const beside = place(vec(2.4, 0.05, 0), car.body.at, car.body.heading);
+      game.teleport({ at: beside, heading: headingTo(beside, car.body.at) });
+      hold(game, {}, 0.2);
+      game.interact();
+      let time = 0;
+      do {
+        hold(game, wish, STEP);
+        time += STEP;
+      } while (game.cars!.boards && time < 5);
+      times.push(time);
+    }
+    expect(times[1]!).toBeLessThan(times[0]! * 0.75);
   });
 
   it("stops first, also at the highest speed", async () => {

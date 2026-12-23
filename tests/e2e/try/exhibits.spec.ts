@@ -104,6 +104,8 @@ test("an exhibit is used with the keyboard alone, and walking goes on afterwards
 });
 
 test("modules are installed with the keyboard, and what happens is announced", async ({ page }) => {
+  // Two installations with all their steps, and other tests at the same time.
+  test.slow();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await enter(page, "/dev/exhibits");
   await go(page, /^module-install, least/);

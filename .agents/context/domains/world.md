@@ -41,13 +41,17 @@ One city of six districts around a plaza, that a visitor can cross on foot or by
   clock is passed in, so every test sets its own time. Key N changes it.
 - **A car is driven by hand or drives by itself** (`src/sim/car/`). `body.ts` moves it, `boost.ts` has its store of extra
   speed, `way.ts` plans a trip, `cars.ts` lets people in and out. The trip and the hand share nothing but the body.
+- **Drones** (`src/sim/drone/`). Those of the city are a function of time on closed ways, and a test flies every way to see that
+  nothing is in it. The one of the visitor stays under 62 m and inside the city, and never enters a building. The visitor can
+  end the flight anywhere and stands where they stood. The drone then flies home over all roofs by itself.
 - **Other robots live in the city** (`src/sim/crowd/`): up to 16 in the streets near the visitor, and two or three on each
   floor of the building they are in. They walk, look around, talk in pairs and sit. They are not solid, have no prompt and
   no text, stay on their floor, and leave the places before exhibits and doors free. They appear and go only where nobody
   looks. From a car they run to the side; a car that drives by itself stops for them. The owner wants robots here, and
   no figures of women.
 - **Everything that is heard has a place and a reason in the city** (`src/sound/`). Music comes in phase 25, off by default. Voices of
-  inhabitants never contain words that can be understood, because only written lines are spoken here.
+  inhabitants never contain words that can be understood, because only written lines are spoken here. Whoever moves is a robot and is
+  heard as one: `joints.ts` makes the motors and the plates in code, for the visitor, the inhabitants and the guides.
 - **Nobody is ever locked in a car, and no car goes through anything.** If there is no free place beside it, the visitor stays
   in and can drive on.
 
@@ -69,7 +73,8 @@ One city of six districts around a plaza, that a visitor can cross on foot or by
 - **While the view has the mouse, there is no pointer to click with.** A panel with buttons asks for it with `useFreeMouse`
   (`src/ui/input/`) and gives it back when it closes. With the mouse in hand the view never turns by itself on foot.
 - `noises.take()` gives each noise once, to one listener. A second one would hear nothing.
-- A step is heard when the foot meets the ground (`PLANTS` in `Visitor.tsx`). Measure it again when the figure changes.
+- A step is heard when the foot meets the ground (`PLANTS` in `Visitor.tsx`). Measure it again when the movements change.
+- What the visitor does with their body is only a picture (`manner.ts`). Where they are and how fast is decided in `src/sim/player/`.
 - Rooms have no size or position in the data, on purpose: the building kit makes the layout. The cross-section on `/dev/map`
   is only a drawing.
 - The ground is made of plates of 60 m (`PLATE` in `streets.ts`). On one box as large as the city the physics lifts the feet

@@ -10,6 +10,9 @@ export const wind = { uTime: { value: 0 }, uWind: { value: 0 } };
 /** Left of this in the picture are leaves, and right of it bark. No point of a shape is on it. */
 const LEAVES = ((ATLAS.twig * 2 + 3) / ATLAS.width).toFixed(4);
 
+/** And right of this a white corner: tall grass has only the colour of its points. */
+const PLAIN = ((ATLAS.width - ATLAS.white) / ATLAS.width).toFixed(4);
+
 /** How high the eyes look for the middle of a plant, in metres: something between a tree and a bush. */
 const MIDDLE = "3.0";
 
@@ -28,6 +31,7 @@ export function plantSurface(where: Where) {
   return lit(material, where, {
     name: "plant",
     clear: true,
+    isThin: true,
     more(shader) {
       Object.assign(shader.uniforms, wind, {
         uPoints: { value: new Vector2(ATLAS.width, ATLAS.height) },
@@ -55,7 +59,7 @@ export function plantSurface(where: Where) {
             float high = max(transformed.y - 0.4, 0.0);
             transformed.x += uWind * high * high * 0.0022 * (gust + 0.35 * sin(uTime * 1.9 + stands.y));
             transformed.z += uWind * high * high * 0.0012 * sin(uTime * 1.1 + stands.x);
-            float leaf = step(uv.x, ${LEAVES}) * uWind * 0.03;
+            float leaf = (step(uv.x, ${LEAVES}) + step(${PLAIN}, uv.x) * step(0.1, position.y)) * uWind * 0.03;
             transformed += leaf * sin(uTime * vec3(2.9, 3.7, 3.3) + position.zxy * 2.6 + stands.xyx);
           }
           #endif`,
@@ -72,6 +76,9 @@ export function plantSurface(where: Where) {
             vec2 down = dFdy(vMapUv) * uPoints;
             float small = max(0.5 * log2(max(dot(across, across), dot(down, down))), 0.0);
             diffuseColor.a = min(diffuseColor.a * (1.0 + small * 0.28), 1.0);
+            // The leaves in the photos are greener than leaves in a landscape are.
+            float grey = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+            diffuseColor.rgb = mix(vec3(grey), diffuseColor.rgb, 0.8);
           }`,
         )
         .replace(
@@ -83,10 +90,10 @@ export function plantSurface(where: Where) {
         .replace(
           "#include <lights_fragment_maps>",
           `#if NUM_DIR_LIGHTS > 0
-          if (vMapUv.x < ${LEAVES}) {
+          if (vMapUv.x < ${LEAVES} || vMapUv.x > ${PLAIN}) {
             float against = max(dot(-normalize(vViewPosition), directLight.direction), 0.0);
             float behind = max(-dot(normal, directLight.direction), 0.0);
-            reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.1, 1.05, 0.45) * directLight.color
+            reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.86, 0.92, 0.5) * directLight.color
               * (0.2 * behind + 0.3 * against * against * against);
           }
           #endif

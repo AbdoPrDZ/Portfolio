@@ -4,6 +4,7 @@ import type { Layout } from "../../city/kit/types.ts";
 import type { ElevatorPlace } from "../elevator/elevator.ts";
 import type { ExhibitPlace } from "../interaction/exhibits.ts";
 import type { Traffic } from "../car/cars.ts";
+import type { AirTraffic } from "../drone/drones.ts";
 import type { Streets } from "../crowd/walks.ts";
 import type { DoorPlace } from "../doors/doors.ts";
 import type { GuidePlace } from "../robot/guide.ts";
@@ -32,6 +33,8 @@ export type Level = {
   guides?: GuidePlace[];
   /** Cars, and where they can drive. */
   traffic?: Traffic;
+  /** Drones, and what stands in their way. */
+  air?: AirTraffic;
   /** Where the inhabitants walk and sit outside. In the buildings they find their places by themselves. */
   streets?: Streets;
 };

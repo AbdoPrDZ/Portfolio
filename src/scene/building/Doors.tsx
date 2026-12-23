@@ -6,7 +6,8 @@ import type { Game } from "@/sim/game";
 import { partOf } from "@/sim/levels/level";
 import { vec } from "@/sim/space";
 import type { Skin } from "@/scene/skins/base";
-import { Leaves, type DoorView } from "./Leaves";
+import { skinOf } from "@/scene/skins";
+import { doorColours, Leaves, type DoorView } from "./Leaves";
 
 /** The leaves slide past the wall on its inner side. */
 const AHEAD = { entrance: -0.2, side: -0.2, room: -0.14, elevator: 0 };
@@ -14,11 +15,15 @@ const AHEAD = { entrance: -0.2, side: -0.2, room: -0.14, elevator: 0 };
 type Ask = () => DoorView;
 
 /** Everything that slides open in a building: its doors, those of the elevators, and those of the cabins. */
-function doorsOf(game: Game, isMine: (thing: { id: string }) => boolean): Ask[] {
+function doorsOf(
+  game: Game,
+  isMine: (thing: { id: string }) => boolean,
+  colours?: DoorView["colours"],
+): Ask[] {
   const { doors } = game;
   const views = doors.places.flatMap(({ kind, ...spot }, i): Ask[] =>
     isMine(spot)
-      ? [() => ({ ...spot, ahead: AHEAD[kind], open: doors.open(i, game.between) })]
+      ? [() => ({ ...spot, ahead: AHEAD[kind], open: doors.open(i, game.between), colours })]
       : [],
   );
   for (const elevator of game.elevators.filter(({ spot }) => isMine(spot))) {
@@ -29,6 +34,7 @@ function doorsOf(game: Game, isMine: (thing: { id: string }) => boolean): Ask[] 
       heading,
       ahead: depth / 2 + ahead,
       open,
+      colours,
     });
     floors.forEach(({ y }, i) =>
       views.push(() => {
@@ -53,7 +59,7 @@ function loadedDoors(game: Game) {
   }
   const owners = level.buildings.map(({ layout }) => {
     const { id } = layout.building;
-    return { ground: floorId(id, 0), doors: doorsOf(game, partOf(id)) };
+    return { ground: floorId(id, 0), doors: doorsOf(game, partOf(id), doorColours(skinOf(id))) };
   });
   let shown: readonly string[] = [];
   let list: Ask[] = [];

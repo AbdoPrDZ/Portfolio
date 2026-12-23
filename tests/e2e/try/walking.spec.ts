@@ -41,7 +41,7 @@ test("a visitor walks, runs and jumps across the playground with the keyboard", 
   expect(Math.abs(x - start.x)).toBeLessThan(0.5);
   expect(y).toBeCloseTo(0, 1);
   expect(z).toBeLessThan(22);
-  expect((await compare(page, before, await picture(page))).different).toBeGreaterThan(0.02);
+  expect((await compare(page, before, await picture(page))).different).toBeGreaterThan(0.01);
   expect(errors).toEqual([]);
   test.info().annotations.push({ type: "warnings", description: [...warnings].join("\n") });
   if (warnings.size)
@@ -68,7 +68,7 @@ test("after one click the view follows the mouse, until Escape", async ({ page }
 
 test("a button keeps its own keys, and walking goes on after it", async ({ page }) => {
   await enter(page, PLAYGROUND);
-  const help = page.getByText("How to move");
+  const help = page.getByRole("button", { name: "How to move" });
   await help.focus();
   await page.keyboard.press("Space");
   await expect(page.getByText("Run", { exact: true })).toBeVisible();

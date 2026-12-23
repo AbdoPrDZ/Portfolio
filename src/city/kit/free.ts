@@ -12,7 +12,7 @@ export const OBJECT_SIZES: Record<
   table: { width: 1.7, depth: 0.9, height: 0.52 },
   plant: { width: 1, depth: 1, height: 2.4 },
   rug: { width: 4.6, depth: 3.1, height: 0.06, flat: true },
-  bench: { width: 2.6, depth: 0.9, height: 1.1 },
+  bench: { width: 2.6, depth: 0.9, height: 1.25 },
 };
 
 /** The rectangle under something that is turned by a quarter, a half, or not at all. */

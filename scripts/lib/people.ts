@@ -1,24 +1,27 @@
-// The robots that live in the city: one figure in two versions, and its movements as a table of numbers. The graphics
-// card moves them by itself from this table, so many of them cost as little as one.
+// The robots that live in the city: two bodies, each in two versions, and their movements as a table of numbers. The
+// graphics card moves them by itself from this table, so many of them cost as little as one. The bodies are made in
+// `src/scene/people/person.ts`.
 
 import { readFileSync } from "node:fs";
 import {
   AnimationMixer,
+  LoopOnce,
+  Matrix3,
   Matrix4,
   Quaternion,
   Vector3,
   type Bone,
+  type BufferGeometry,
   type Object3D,
   type SkinnedMesh,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { simplify, type Shape } from "./simplify.ts";
-import { facing } from "./turned.ts";
+import { soft } from "../../src/sim/space.ts";
+import { atEase, isBone } from "./stand.ts";
+import { CALM, KINDS, personBody, type Hold, type Tone } from "../../src/scene/people/person.ts";
 
 /** What a point is made of. The scene gives each of them its colour. */
-export const TONES = ["shell", "second", "dark", "light"] as const;
-type Tone = (typeof TONES)[number];
-const toneOf = (tone: Tone) => TONES.indexOf(tone);
+const TONES: Record<Tone, number> = { shell: 0, second: 1, dark: 2, metal: 2, face: 2, light: 3 };
 
 /** Movements from the library, with their name in the city. */
 const CLIPS = {
@@ -34,6 +37,12 @@ const CLIPS = {
 } as const;
 /** The seats of the city are higher than the chair of the library: so much higher, in metres, sit its hips. */
 const SEAT = { lift: 0.14, stands: 0.88, sits: 0.54 };
+/** These movements stand like a fighter in the library, and at ease in the city. Hands that talk or reach keep doing it. */
+const STANDS: Record<string, { keepsArms: boolean }> = {
+  Idle_Loop: { keepsArms: false },
+  Idle_Talking_Loop: { keepsArms: true },
+  Interact: { keepsArms: true },
+};
 /** Rows of the table for each second. Between two of them the graphics card finds the way by itself. */
 const RATE = 20;
 
@@ -47,120 +56,12 @@ const BONES = [
   ),
 ].map((name) => `DEF-${name}`);
 
-/** Triangles of the two versions. Without their own share the many joints of the fingers would take all of them. */
-const WANTED = {
-  near: { main: 2100, joints: 1500, hands: 560 },
-  far: { main: 430, joints: 330, hands: 90 },
-};
-
-/** The triangles of a shape that belong together, with only their own points. */
-function share(shape: Shape, belongs: (corners: number[]) => boolean): Shape {
-  const out: Shape = { places: [], lights: [], pictures: [], order: [] };
-  const known = new Map<number, number>();
-  for (let i = 0; i < shape.order.length; i += 3) {
-    const corners = shape.order.slice(i, i + 3);
-    if (!belongs(corners)) continue;
-    for (const corner of corners) {
-      let point = known.get(corner);
-      if (point === undefined) {
-        point = out.places.length / 3;
-        known.set(corner, point);
-        out.places.push(...shape.places.slice(corner * 3, corner * 3 + 3));
-        out.lights.push(...shape.lights.slice(corner * 3, corner * 3 + 3));
-        out.pictures.push(...shape.pictures.slice(corner * 2, corner * 2 + 2));
-      }
-      out.order.push(point);
-    }
-  }
-  return out;
-}
-
 const plain = (name: string) => name.replaceAll(".", "").replaceAll(" ", "_");
 
 async function open(file: string) {
   const data = readFileSync(file);
   const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
   return new GLTFLoader().parseAsync(buffer as ArrayBuffer, "");
-}
-
-type Weights = { bones: [number, number]; share: number };
-
-/** Something of the head that the mannequin does not have, in its place in the model. */
-type Extra = { shape: Shape; tone: Tone };
-
-/** A band around the front of the head: the face of this robot. Angles from the front, in radians. */
-function visor(
-  middle: Vector3,
-  [wide, deep]: [number, number],
-  half: number,
-  reach: number,
-): Shape {
-  const shape: Shape = { places: [], lights: [], pictures: [], order: [] };
-  const [columns, rows] = [14, 4];
-  for (let row = 0; row <= rows; row++) {
-    for (let column = 0; column <= columns; column++) {
-      const angle = ((column / columns) * 2 - 1) * reach;
-      const up = (row / rows) * 2 - 1;
-      // Its edges go into the head, so it looks as if it was let into it.
-      const edge = Math.max(Math.abs(up), Math.abs(angle / reach));
-      const out = 1 - 0.09 * Math.max(0, edge - 0.6) ** 2 * 6;
-      const [x, z] = [Math.sin(angle), Math.cos(angle)];
-      const narrow = half * (1 - 0.35 * Math.abs(angle / reach) ** 2);
-      shape.places.push(
-        middle.x + x * wide * out,
-        middle.y + up * narrow,
-        middle.z + z * deep * out,
-      );
-      const light = new Vector3(x / wide, up * 1.4, z / deep).normalize();
-      shape.lights.push(light.x, light.y, light.z);
-      shape.pictures.push(0, 0);
-    }
-  }
-  for (let row = 0; row < rows; row++) {
-    for (let column = 0; column < columns; column++) {
-      const a = row * (columns + 1) + column;
-      const b = a + columns + 1;
-      shape.order.push(a, a + 1, b, b, a + 1, b + 1);
-    }
-  }
-  return facing(shape);
-}
-
-/** A flat round thing, or a stick, along an axis. */
-function disc(at: Vector3, along: Vector3, radius: number, thick: number, parts = 12): Shape {
-  const shape: Shape = { places: [], lights: [], pictures: [], order: [] };
-  const side = new Vector3(0, 1, 0);
-  if (Math.abs(along.y) > 0.9) side.set(0, 0, 1);
-  const across = new Vector3().crossVectors(along, side).normalize();
-  const up = new Vector3().crossVectors(across, along).normalize();
-  const point = new Vector3();
-  const ring = (out: number, r: number, light: (round: Vector3) => Vector3) => {
-    const first = shape.places.length / 3;
-    for (let i = 0; i < parts; i++) {
-      const angle = (i / parts) * Math.PI * 2;
-      const round = across
-        .clone()
-        .multiplyScalar(Math.cos(angle))
-        .addScaledVector(up, Math.sin(angle));
-      point.copy(at).addScaledVector(along, out).addScaledVector(round, r);
-      shape.places.push(point.x, point.y, point.z);
-      const lit = light(round);
-      shape.lights.push(lit.x, lit.y, lit.z);
-      shape.pictures.push(0, 0);
-    }
-    return first;
-  };
-  const [low, high] = [
-    ring(0, radius, (round) => round),
-    ring(thick, radius * 0.94, (round) => round),
-  ];
-  const cap = ring(thick, radius * 0.94, () => along);
-  for (let i = 0; i < parts; i++) {
-    const j = (i + 1) % parts;
-    shape.order.push(low + i, low + j, high + i, high + i, low + j, high + j);
-    if (i > 0 && i < parts - 1) shape.order.push(cap, cap + i, cap + i + 1);
-  }
-  return facing(shape);
 }
 
 /** Turns a bone as if somebody took it in the space of the world. */
@@ -170,8 +71,85 @@ function turnBone(bone: Object3D, by: Quaternion) {
   bone.updateMatrixWorld(true);
 }
 
+/**
+ * A sitting movement of the library, made for the seats of the city: for each bone that has to change its keys, by
+ * the name of the bone and what of it moves.
+ */
+export async function raised(file: string, name: string, lift = SEAT.lift) {
+  const { scene, animations } = await open(file);
+  const clip = animations.find((one) => one.name === name);
+  if (!clip) throw new Error(`The library has no movement "${name}"`);
+  const mixer = new AnimationMixer(scene);
+  const part = (bone: string) => scene.getObjectByName(plain(`DEF-${bone}`))!;
+  const hips = part("hips");
+  const legs = ["L", "R"].map((side) =>
+    ["thigh", "shin", "foot"].map((bone) => part(`${bone}.${side}`)),
+  );
+  const count = Math.ceil(clip.duration * RATE);
+  const times = Array.from({ length: count + 1 }, (_, i) => (i / count) * clip.duration);
+  const keys = new Map<string, { times: number[]; rows: number[][] }>();
+  const keep = (bone: Object3D, path: string, row: number[]) => {
+    const key = `${bone.name}.${path}`;
+    if (!keys.has(key)) keys.set(key, { times, rows: [] });
+    keys.get(key)!.rows.push(row);
+  };
+  for (const time of times) {
+    // From the beginning each time: a mixer does not write again what did not change, and the hips would climb.
+    mixer.stopAllAction();
+    const action = mixer.clipAction(clip).play();
+    action.setLoop(LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.time = time;
+    mixer.update(0);
+    scene.updateMatrixWorld(true);
+    sitHigher(hips, legs, lift);
+    keep(hips, "translation", hips.position.toArray());
+    for (const bone of legs.flat()) keep(bone, "rotation", bone.quaternion.toArray());
+  }
+  return (bone: string, path: string) => keys.get(`${plain(bone)}.${path}`) ?? null;
+}
+
+/** Somebody of the library who stands, as they stand in the city: other keys for all their bones. */
+export async function standing(file: string, name: string) {
+  const { scene, animations } = await open(file);
+  const clip = animations.find((one) => one.name === name);
+  if (!clip) throw new Error(`The library has no movement "${name}"`);
+  const bones: Object3D[] = [];
+  scene.traverse((part) => void (isBone(part) && bones.push(part)));
+  const stand = atEase(scene, animations, bones);
+  const mixer = new AnimationMixer(scene);
+  const action = mixer.clipAction(clip).play();
+  action.setLoop(LoopOnce, 1);
+  action.clampWhenFinished = true;
+  const count = Math.ceil(clip.duration * RATE);
+  const times = Array.from({ length: count + 1 }, (_, i) => (i / count) * clip.duration);
+  const keys = new Map<string, { times: number[]; rows: number[][] }>(
+    bones.flatMap(({ name }) =>
+      ["translation", "rotation"].map((path) => [`${name}.${path}`, { times, rows: [] }] as const),
+    ),
+  );
+  const rest = bones.map((bone) => [bone, bone.position.clone(), bone.quaternion.clone()] as const);
+  for (const time of times) {
+    mixer.stopAllAction();
+    for (const [bone, at, turn] of rest) {
+      bone.position.copy(at);
+      bone.quaternion.copy(turn);
+    }
+    action.reset().play();
+    action.time = time;
+    mixer.update(0);
+    scene.updateMatrixWorld(true);
+    stand(STANDS[name]);
+    for (const bone of bones) {
+      keys.get(`${bone.name}.translation`)!.rows.push(bone.position.toArray());
+      keys.get(`${bone.name}.rotation`)!.rows.push(bone.quaternion.toArray());
+    }
+  }
+  return (bone: string, path: string) => keys.get(`${plain(bone)}.${path}`) ?? null;
+}
+
 /** Lifts the hips and keeps the feet where they are: the knees find their way in between. */
-function sitHigher(hips: Object3D, legs: Object3D[][]) {
+function sitHigher(hips: Object3D, legs: Object3D[][], lift = SEAT.lift) {
   const where = (part: Object3D) => part.getWorldPosition(new Vector3());
   const now = where(hips);
   const part = Math.min(1, Math.max(0, (SEAT.stands - now.y) / (SEAT.stands - SEAT.sits)));
@@ -179,7 +157,7 @@ function sitHigher(hips: Object3D, legs: Object3D[][]) {
     at: where(foot!),
     turn: foot!.getWorldQuaternion(new Quaternion()),
   }));
-  hips.position.copy(hips.parent!.worldToLocal(now.setY(now.y + SEAT.lift * part)));
+  hips.position.copy(hips.parent!.worldToLocal(now.setY(now.y + lift * part)));
   hips.updateMatrixWorld(true);
   for (const [i, [thigh, shin, foot]] of legs.entries()) {
     const { at, turn } = feet[i]!;
@@ -198,6 +176,10 @@ function sitHigher(hips: Object3D, legs: Object3D[][]) {
 
 export async function peopleFile(file: string): Promise<Buffer> {
   const { scene, animations } = await open(file);
+  const all: Object3D[] = [];
+  scene.traverse((part) => void (isBone(part) && all.push(part)));
+  const stand = atEase(scene, animations, all);
+  const rest = all.map((part) => [part, part.position.clone(), part.quaternion.clone()] as const);
   const mixer = new AnimationMixer(scene);
   const skins: SkinnedMesh[] = [];
   scene.traverse((part: Object3D) => {
@@ -223,200 +205,94 @@ export async function peopleFile(file: string): Promise<Buffer> {
   const legs = ["L", "R"].map((side) =>
     ["thigh", "shin", "foot"].map((part) => bone(`${part}.${side}`)),
   );
-  const isHand = (i: number) => BONES[goes[i]!]!.includes("hand");
-
   const moves = (bone: Bone, inverse: Matrix4) =>
     new Matrix4().multiplyMatrices(bone.matrixWorld, inverse);
+  /** Everybody sits down from the way they stand, and gets up into it. */
+  const relaxed = new Map<Object3D, { at: Vector3; turn: Quaternion }>();
   const show = (name: string, time: number) => {
     mixer.stopAllAction();
+    for (const [part, at, turn] of rest) {
+      part.position.copy(at);
+      part.quaternion.copy(turn);
+    }
     const clip = animations.find((one) => one.name === name);
     if (!clip) throw new Error(`The library has no movement "${name}"`);
     mixer.clipAction(clip).play();
     mixer.setTime(time);
     scene.updateMatrixWorld(true);
     if (name.startsWith("Sitting")) sitHigher(hips, legs);
+    if (STANDS[name]) stand(STANDS[name]);
+    const part = time / clip.duration;
+    const upright = name === "Sitting_Enter" ? 1 - part / 0.4 : (part - 0.55) / 0.42;
+    if (relaxed.size && /^Sitting_E/.test(name) && upright > 0) {
+      const share = soft(upright);
+      for (const [one, { at, turn }] of relaxed) {
+        one.position.lerp(at, share);
+        one.quaternion.slerp(turn, share);
+      }
+      scene.updateMatrixWorld(true);
+    }
     return clip;
   };
 
   // The fingers keep the loose fist that they have while the figure stands.
   show("Idle_Loop", 0);
-  const standing = skeleton.bones.map((bone, i) => moves(bone, skeleton.boneInverses[i]!));
+  for (const one of all)
+    relaxed.set(one, { at: one.position.clone(), turn: one.quaternion.clone() });
+  const loose = skeleton.bones.map((bone, i) => moves(bone, skeleton.boneInverses[i]!));
 
-  const sources = skins.map((skin) => {
-    const { position, normal, skinIndex, skinWeight } = skin.geometry.attributes;
-    const shape: Shape = {
-      places: [],
-      lights: [],
-      pictures: [],
-      order: [...skin.geometry.index!.array],
-    };
-    const weights: Weights[] = [];
-    const [at, light, sum, tip] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
-    const known = new Map<string, number>();
-    for (let i = 0; i < position!.count; i++) {
-      at.fromBufferAttribute(position!, i);
-      light.fromBufferAttribute(normal!, i);
-      const all = [0, 1, 2, 3].map((k) => ({
-        bone: skinIndex!.getComponent(i, k),
-        weight: skinWeight!.getComponent(i, k),
-      }));
-      const hand = all.filter(({ bone, weight }) => weight > 0 && isHand(bone));
-      const share = hand.reduce((total, { weight }) => total + weight, 0);
-      if (share > 0) {
-        // Where the fingers are in the fist, seen from the hand that will carry them.
-        const own = hand[0]!.bone;
-        const palm = kept[goes[own]!]!;
-        const back = standing[palm]!.clone().invert();
-        const move = (from: Vector3) => {
-          sum.set(0, 0, 0);
-          for (const { bone, weight } of hand)
-            sum.addScaledVector(tip.copy(from).applyMatrix4(standing[bone]!), weight / share);
-          return sum.clone().applyMatrix4(back);
-        };
-        const end = move(at.clone().addScaledVector(light, 0.001));
-        const from = move(at);
-        light.copy(end.sub(from).normalize());
-        at.copy(from);
-      }
-      const joined = new Map<number, number>();
-      for (const { bone, weight } of all)
-        joined.set(goes[bone]!, (joined.get(goes[bone]!) ?? 0) + weight);
-      const [one, two] = [...joined].sort((a, b) => b[1] - a[1]);
-      weights.push({
-        bones: [one![0], two?.[0] ?? one![0]],
-        share: one![1] / (one![1] + (two?.[1] ?? 0)),
-      });
-      // Points at the same place with the same light are one: then nothing tears when it gets lighter.
-      const key = [...at.toArray(), ...light.toArray()].map((n) => n.toFixed(4)).join();
-      if (!known.has(key)) known.set(key, i);
-      shape.places.push(at.x, at.y, at.z);
-      shape.lights.push(light.x, light.y, light.z);
-      // The number of the point, so its weights are found again when many others are gone.
-      shape.pictures.push(known.get(key)!, 0);
-    }
-    const isJoints = (skin.material as { name: string }).name === "M_Joints";
-    return { shape, weights, part: isJoints ? ("joints" as const) : ("main" as const) };
+  // The body is made around the figure as it stands in the file.
+  const own = new Map(names.map((name, i) => [name.replace("DEF-", ""), i]));
+  const numberOf = (name: string) => {
+    const i = own.get(name);
+    if (i === undefined) throw new Error(`The mannequin has no bone "${name}"`);
+    return i;
+  };
+  const rig = (name: string) =>
+    new Vector3().setFromMatrixPosition(skeleton.boneInverses[numberOf(name)]!.clone().invert());
+  /** From where a finger is in the file to where it is in the fist, seen from the hand that will carry it. */
+  const folds = skeleton.bones.map((_, i) => {
+    const palm = kept[goes[i]!]!;
+    return palm === i ? null : loose[palm]!.clone().invert().multiply(loose[i]!);
   });
-
-  // The head of the mannequin, to put a face on it.
-  const head = BONES.indexOf("DEF-head");
-  const [low, high] = [new Vector3(9, 9, 9), new Vector3(-9, -9, -9)];
-  const chest = new Vector3(0, 0, -9);
-  for (const { shape, weights } of sources) {
-    for (const [i, { bones, share }] of weights.entries()) {
-      const at = new Vector3().fromArray(shape.places, i * 3);
-      if (bones[0] === head && share > 0.95) {
-        low.min(at);
-        high.max(at);
-      }
-      if (bones[0] === BONES.indexOf("DEF-spine.003") && Math.abs(at.x) < 0.03 && at.z > chest.z)
-        chest.copy(at);
-    }
-  }
-  const middle = low.clone().add(high).multiplyScalar(0.5);
-  const size = high.clone().sub(low);
-  const eyes = new Vector3(0, low.y + size.y * 0.56, middle.z - size.z * 0.02);
-  const round: [number, number] = [size.x * 0.5, size.z * 0.52];
-  const side = (x: number) => new Vector3(x, 0, 0);
-  const extras: (Extra & { bone: number; isFar: boolean })[] = [
-    {
-      shape: visor(eyes, [round[0] * 1.02, round[1] * 1.03], size.y * 0.17, 1.25),
-      tone: "dark",
-      bone: head,
-      isFar: true,
-    },
-    {
-      shape: visor(eyes, [round[0] * 1.045, round[1] * 1.055], size.y * 0.045, 0.95),
-      tone: "light",
-      bone: head,
-      isFar: true,
-    },
-    ...[1, -1].flatMap((to) => {
-      const ear = new Vector3(to * size.x * 0.44, eyes.y - size.y * 0.03, middle.z - size.z * 0.06);
-      return [
-        {
-          shape: disc(ear, side(to), size.y * 0.17, size.x * 0.12, 14),
-          tone: "second" as const,
-          bone: head,
-          isFar: false,
-        },
-        {
-          shape: disc(
-            ear.clone().add(side(to * size.x * 0.12)),
-            side(to),
-            size.y * 0.09,
-            size.x * 0.03,
-          ),
-          tone: "light" as const,
-          bone: head,
-          isFar: false,
-        },
-      ];
-    }),
-    {
-      shape: disc(
-        chest.clone().add(new Vector3(0, 0, -0.012)),
-        new Vector3(0, 0, 1),
-        0.034,
-        0.018,
-        14,
-      ),
-      tone: "dark",
-      bone: BONES.indexOf("DEF-spine.003"),
-      isFar: false,
-    },
-    {
-      shape: disc(chest.clone().add(new Vector3(0, 0, 0.004)), new Vector3(0, 0, 1), 0.02, 0.006),
-      tone: "light",
-      bone: BONES.indexOf("DEF-spine.003"),
-      isFar: false,
-    },
-  ];
-
-  const secondBones = new Set(
-    ["forearm", "shin"].flatMap((part) => ["L", "R"].map((s) => BONES.indexOf(`DEF-${part}.${s}`))),
-  );
-  const shapes = (["near", "far"] as const).map((version) => {
-    const out = {
-      places: [] as number[],
-      lights: [] as number[],
-      bones: [] as number[],
-      shares: [] as number[],
-      tones: [] as number[],
-      order: [] as number[],
-    };
-    const add = (shape: Shape, about: (id: number) => Weights & { tone: Tone }) => {
-      const first = out.places.length / 3;
-      out.places.push(...shape.places);
-      out.lights.push(...shape.lights);
-      out.order.push(...shape.order.map((i) => i + first));
-      for (let i = 0; i < shape.places.length / 3; i++) {
-        const { bones, share, tone } = about(shape.pictures[i * 2]!);
-        out.bones.push(...bones);
-        out.shares.push(share);
-        out.tones.push(toneOf(tone));
-      }
-    };
-    for (const { shape, weights, part } of sources) {
-      const inHand = (corners: number[]) =>
-        corners.every((i) => BONES[weights[i]!.bones[0]]!.includes("hand"));
-      const [hand, body] = [share(shape, inHand), share(shape, (corners) => !inHand(corners))];
-      const wanted = WANTED[version];
-      const about = (id: number) => {
-        const own = weights[id]!;
-        const tone: Tone =
-          part === "joints" ? "dark" : secondBones.has(own.bones[0]) ? "second" : "shell";
-        return { ...own, tone };
+  const shapes = KINDS.flatMap((kind) =>
+    (["near", "far"] as const).map((version) => {
+      const out = {
+        name: `${kind} ${version}`,
+        places: [] as number[],
+        lights: [] as number[],
+        bones: [] as number[],
+        shares: [] as number[],
+        tones: [] as number[],
+        order: [] as number[],
       };
-      add(simplify(body, wanted[part], 1), about);
-      add(simplify(hand, wanted.hands / 2, 1), about);
-    }
-    for (const { shape, tone, bone, isFar } of extras) {
-      if (version === "far" && !isFar) continue;
-      add(shape, () => ({ bones: [bone, bone], share: 1, tone }));
-    }
-    return { name: version, ...out };
-  });
+      const [at, light] = [new Vector3(), new Vector3()];
+      const add = (hold: Hold, tone: Tone, piece: BufferGeometry, place: Matrix4 | null = null) => {
+        const { position, normal } = piece.attributes;
+        const first = out.places.length / 3;
+        const fold = typeof hold === "string" ? folds[numberOf(hold)]! : null;
+        const turns = [place, fold].filter((one) => one !== null && one !== undefined);
+        const upright = turns.map((one) => new Matrix3().getNormalMatrix(one));
+        for (let i = 0; i < position!.count; i++) {
+          at.fromBufferAttribute(position!, i);
+          if (place) at.applyMatrix4(place);
+          const [one, other, share] = typeof hold === "string" ? [hold, hold, 1] : hold(at);
+          out.bones.push(goes[numberOf(one)]!, goes[numberOf(other)]!);
+          out.shares.push(share);
+          if (fold) at.applyMatrix4(fold);
+          light.fromBufferAttribute(normal!, i);
+          for (const turn of upright) light.applyMatrix3(turn).normalize();
+          out.places.push(at.x, at.y, at.z);
+          out.lights.push(light.x, light.y, light.z);
+          out.tones.push(TONES[tone]);
+        }
+        const count = piece.index?.count ?? position!.count;
+        for (let i = 0; i < count; i++) out.order.push(first + (piece.index?.getX(i) ?? i));
+      };
+      personBody(kind, rig, version, add);
+      return out;
+    }),
+  );
 
   // The table: a row for each moment, and for each bone the first three rows of its matrix.
   const rows: number[] = [];
@@ -426,7 +302,8 @@ export async function peopleFile(file: string): Promise<Buffer> {
     // What goes round begins again after its last row. What ends has a row for its end.
     const ends = !from.endsWith("Loop");
     const count = Math.round(duration * RATE) + (ends ? 1 : 0);
-    clips[to] = { start: rows.length / (BONES.length * 12), rows: count, seconds: duration, ends };
+    const seconds = from === "Idle_Loop" ? duration * CALM : duration;
+    clips[to] = { start: rows.length / (BONES.length * 12), rows: count, seconds, ends };
     for (let i = 0; i < count; i++) {
       show(from, (i / (ends ? count - 1 : count)) * duration * 0.9999);
       for (const bone of kept) {
@@ -436,8 +313,11 @@ export async function peopleFile(file: string): Promise<Buffer> {
       }
     }
   }
-  return packed(shapes, { bones: BONES.length, head, clips }, rows);
+  return packed(shapes, { bones: BONES.length, clips }, rows);
 }
+
+/** How far a point can be from the middle between the feet, in metres. */
+const REACH = 2;
 
 /** One file: the length of a text, the text that says what is where, and all numbers behind it. */
 function packed(
@@ -466,9 +346,11 @@ function packed(
   const largest = rows.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
   const json = {
     ...about,
+    reach: REACH,
     shapes: shapes.map(({ name, places, lights, bones, shares, tones, order }) => ({
       name,
-      places: store(new Float32Array(places)),
+      // Nobody is larger than 2 metres, so these small numbers are finer than a tenth of a millimetre.
+      places: store(new Int16Array(places.map((v) => Math.round((v / REACH) * 32767)))),
       lights: store(new Int8Array(lights.map((v) => Math.round(v * 127)))),
       // Two bones, how much belongs to the first one, and what it is made of.
       bones: store(

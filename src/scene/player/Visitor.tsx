@@ -3,102 +3,181 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import {
-  AnimationMixer,
-  LoopOnce,
-  type AnimationAction,
-  type Group,
-  type Mesh,
-  type MeshStandardMaterial,
-} from "three";
+import { AnimationMixer, LoopOnce, type AnimationAction, type Group } from "three";
 import type { Game } from "@/sim/game";
 import type { Motion } from "@/sim/player/player";
-import { clamp, ease, mix } from "@/sim/space";
+import { RESTS } from "@/sim/player/rest";
+import { FLOATS } from "@/sim/player/walker";
+import { PEOPLE } from "@/sim/people";
+import { clamp, ease, mix, type Vec3 } from "@/sim/space";
+import { isCalm } from "@/scene/motion";
+import { CALM } from "@/scene/people/person";
+import type { Skin } from "@/scene/skins/base";
+import { createMemory } from "./bones";
+import { createVisitor } from "./figure";
+import { createManner } from "./manner";
+import { createPilot } from "./pilot";
+import { isIndoors } from "./surface";
 
 const MODEL = "/assets/models/visitor.glb";
 /**
  * The clips for moving, from slow to fast. `pace` is the speed at which one looks right by itself, and
- * `stride` the metres that two steps cover: together they keep the feet from sliding.
+ * `stride` the metres that two steps cover: together they keep the feet from sliding. Longer legs make longer steps.
  */
 const GAITS = [
-  { name: "walk", pace: 1.4, stride: 1.4 },
-  { name: "jog", pace: 5.5, stride: 5.5 },
-  { name: "sprint", pace: 9, stride: 5.9 },
+  { name: "walk", pace: 1.4 * PEOPLE, stride: 1.4 * PEOPLE },
+  { name: "jog", pace: 5.5 * PEOPLE, stride: 5.5 * PEOPLE },
+  { name: "sprint", pace: 9 * PEOPLE, stride: 5.9 * PEOPLE },
 ] as const;
-/** The colours of the city, by the name of the material in the file. */
-const COLOURS: Record<string, string> = { M_Main: "#f2f6fd", M_Joints: "#2864f5" };
-const ONCE = ["jump", "land", "interact"] as const;
+const ONCE = ["jump", "land", "interact", "sitDown", "getUp", "getIn", "getOut"] as const;
 const playsOnce = (name: string): name is (typeof ONCE)[number] =>
   (ONCE as readonly string[]).includes(name);
 /** How fast the clips that play once are shown. The jump itself does not wait for them. */
-const TEMPO: Partial<Record<string, number>> = { jump: 2.2, land: 2.4, interact: 1.4 };
+const TEMPO: Partial<Record<string, number>> = {
+  idle: 1 / CALM,
+  jump: 2.2,
+  land: 2.4,
+  interact: 1.4,
+  // The clips of the library take 1.3 and 1.03 seconds.
+  sitDown: 1.3 / RESTS.sitDown,
+  getUp: 1.03 / RESTS.getUp,
+  getIn: 1.3 / 0.72,
+  getOut: 1.03 / 0.62,
+};
 
-/** Who swims lies on the water, and the clip has them lower than the place of their feet says. */
-const LIES = 0.48;
+/**
+ * Who swims lies in the water: their back just comes out of it. The clip has the hips 0.99 m over the place of the feet,
+ * and the water is `FLOATS` over it.
+ */
+const LIES = FLOATS - (0.99 + 0.1) * PEOPLE;
 
 /** Where a foot meets the ground, as a part of the two steps of a clip: the same in all three. */
 const PLANTS = [0.02, 0.52];
+/** Where one foot stands under the hips and the other one passes it: from here somebody who stood still sets off. */
+const SETS_OFF = [0.25, 0.75];
+/** Seconds in which they get up again after a landing, and how deep they go: 1 is as deep as in the library. */
+const LANDS = { lasts: 0.46, deep: 0.74 };
 /** Whether something that goes round from 0 to 1 came by here. */
 const passes = (from: number, to: number, at: number) =>
   from <= to ? from < at && at <= to : at > from || at <= to;
 
 type Gait = (typeof GAITS)[number]["name"];
-type Clip = Gait | Exclude<Motion, "walk" | "run">;
+type Clip = Gait | Exclude<Motion, "walk" | "run" | "fly">;
 
 /** The visitor, moved by the simulation and animated by what they do. */
-export function Visitor({ game }: { game: Game }) {
+export function Visitor({ game, skin }: { game: Game; skin: Skin }) {
   const { scene, animations } = useGLTF(MODEL, false, false);
   const place = useRef<Group>(null);
 
   const figure = useMemo(() => {
-    const mixer = new AnimationMixer(scene);
+    const body = createVisitor(scene, skin.visitor);
+    const mixer = new AnimationMixer(body.root);
+    const memory = createMemory();
     const actions = {} as Record<Clip, AnimationAction>;
     for (const clip of animations) {
       const action = mixer.clipAction(clip);
       action.setEffectiveWeight(clip.name === "idle" ? 1 : 0).play();
+      action.setEffectiveTimeScale(TEMPO[clip.name] ?? 1);
       if (playsOnce(clip.name)) {
         action.setLoop(LoopOnce, 1);
         action.clampWhenFinished = true;
       }
       actions[clip.name as Clip] = action;
     }
-    return { mixer, actions, phase: 0, last: "idle" as Motion, lies: 0, lands: false };
-  }, [scene, animations]);
+    return {
+      body,
+      mixer,
+      actions,
+      memory,
+      manner: createManner(body.root, memory),
+      pilot: createPilot(body.root, memory),
+      phase: 0,
+      last: "idle" as Motion,
+      lies: 0,
+      lands: false,
+      /** Seconds since the last landing. */
+      since: Infinity,
+      /** How high they were in the last picture, and how fast they fell. */
+      fall: { from: 0, speed: 0 },
+    };
+  }, [scene, animations, skin]);
 
-  useEffect(() => {
-    scene.traverse((part) => {
-      const mesh = part as Mesh;
-      if (!mesh.isMesh) return;
-      mesh.castShadow = mesh.receiveShadow = true;
-      // The bones move the figure away from the box that Three.js uses to hide what is out of sight.
-      mesh.frustumCulled = false;
-      const material = mesh.material as MeshStandardMaterial;
-      material.color.set(COLOURS[material.name] ?? "#ffffff");
-    });
-  }, [scene]);
+  useEffect(() => () => figure.body.dispose(), [figure]);
 
   useFrame((_, delta) => {
     if (!place.current) return;
-    const { at, heading } = game.player.view(game.between);
     const { motion, speed } = game.player;
+    const driver = motion === "drive" ? game.cars?.driver(game.between) : null;
+    const { at, heading } = driver ?? game.player.view(game.between);
     place.current.position.set(at.x, at.y + lying(figure, motion, delta), at.z);
     place.current.rotation.set(0, heading, 0);
     // So close to the camera, or in front of what they read, the figure would hide the picture. The windows of the
-    // cars are dark, so nobody sees who drives.
-    place.current.visible =
-      motion !== "drive" && game.camera.reach > 0.75 && game.camera.near < 0.3;
-    if (!place.current.visible) return;
+    // cars are dark, so nobody sees who drives, except through an open door.
+    // Who flies a drone is seen by it, wherever its camera is.
+    const isSeen = game.camera.reach > 0.75 && game.camera.near < 0.3;
+    place.current.visible = driver?.isSeen !== false && (motion === "fly" || isSeen);
+    // Through their own eyes nobody sees them, but their steps go on.
+    if (motion === "drive" && !place.current.visible) return;
+    isIndoors.value = Number(game.where !== null);
     const before = figure.phase;
-    animate(figure, motion, speed, delta);
+    const landed = falling(figure, motion, at.y, delta);
+    figure.memory.undo();
+    animate(figure, shownFor(figure, motion, delta), speed, delta);
     const strength = stepOf(figure, before, motion, speed);
     if (strength) game.noises.make("step", at, strength);
+    if (!place.current.visible) return;
+    figure.manner.frame(
+      place.current,
+      {
+        motion,
+        heading,
+        velocity: game.player.velocity,
+        view: game.camera,
+        ground: game.player.grounded ? groundUnder(game, at) : null,
+        landed,
+        isCalm: isCalm(),
+      },
+      delta,
+    );
+    figure.pilot.frame(place.current, game.drones?.dressing ?? null, delta);
   });
 
   return (
-    <group ref={place}>
-      <primitive object={scene} />
+    <group ref={place} scale={PEOPLE}>
+      <primitive object={figure.body.root} />
     </group>
   );
+}
+
+/** Where the ground under somebody faces: that of the city, or a floor, a ramp or stairs. */
+function groundUnder({ world }: Game, { x, y, z }: Vec3) {
+  const { land } = world;
+  if (land && Math.abs(y - land.height(x, z)) < 0.04) return land.normal(x, z);
+  return world.surface({ x, y: y + 0.25, z }, 0.6);
+}
+
+/** How fast they came down, in the picture in which they land. Otherwise 0. */
+function falling(
+  { fall }: { fall: { from: number; speed: number } },
+  motion: Motion,
+  y: number,
+  delta: number,
+) {
+  const isUp = motion === "jump" || motion === "fall";
+  const landed = isUp ? 0 : fall.speed;
+  // The last picture may show only a part of a step, so the fastest one counts.
+  fall.speed = isUp && delta > 0 ? Math.max(fall.speed, (fall.from - y) / delta) : 0;
+  fall.from = y;
+  return landed;
+}
+
+/** What is shown for what they do. */
+function shownFor(figure: { since: number }, motion: Motion, delta: number): Motion {
+  figure.since = motion === "land" && figure.since > LANDS.lasts ? 0 : figure.since + delta;
+  // The simulation lets them go at once, and whoever stays has time to stand up.
+  if (motion === "idle" && figure.since < LANDS.lasts) return "land";
+  // They stand there, and only their hands have something to do.
+  return motion === "fly" ? "idle" : motion;
 }
 
 /** How strongly a foot met the ground in this picture. 0 when none did. */
@@ -140,6 +219,7 @@ function animate(
       .setEffectiveTimeScale(TEMPO[motion] ?? 1)
       .play();
   }
+  if (moving && figure.last === "idle") figure.phase = SETS_OFF[Number(figure.phase > 0.5)]!;
   figure.last = motion;
 
   // Between two paces both clips are shown together, in step with each other.
@@ -155,9 +235,14 @@ function animate(
   const gait = (name: Clip) => (name === fast.name ? share : name === slow.name ? 1 - share : 0);
 
   let total = 0;
-  const change = ease(moving || motion === "idle" ? 12 : 16, delta);
+  // Who stops takes a moment to find their stand.
+  const change = ease(moving ? 13 : motion === "idle" ? 8.5 : 16, delta);
+  const stands = (name: Clip) => {
+    if (motion !== "land") return Number(name === motion);
+    return name === "land" ? LANDS.deep : name === "idle" ? 1 - LANDS.deep : 0;
+  };
   for (const [name, action] of Object.entries(actions) as [Clip, AnimationAction][]) {
-    const wanted = moving ? gait(name) : Number(name === motion);
+    const wanted = moving ? gait(name) : stands(name);
     action.setEffectiveWeight(mix(action.getEffectiveWeight(), wanted, change));
     total += action.getEffectiveWeight();
     if (GAITS.some((other) => other.name === name)) {

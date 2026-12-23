@@ -8,11 +8,18 @@ import sharp from "sharp";
 /* eslint-disable @typescript-eslint/no-explicit-any -- the JSON of a model file has no fixed type here */
 type Json = Record<string, any>;
 
+type Keys = { times: number[]; rows: number[][] };
+export type Changes = (bone: string, path: string) => Keys | null;
+
 export type Source = {
   /** A `.glb` or `.gltf` file. */
   file: string;
-  /** Animations to keep, by their name in the file, with their name on the site. */
+  /** Animations to keep: their name on the site, and that in the file. */
   animations?: Record<string, string>;
+  /** Other keys for some bones of an animation, by its name on the site. */
+  changes?: Record<string, Changes>;
+  /** Only its skeleton and its movements. What people see on it is made by the site. */
+  isBare?: boolean;
   /** What the model is called on the site. Without it the scene of the file is taken as it is. */
   name?: string;
   /** Turns the colours of its textures around the colour circle, in degrees. */
@@ -249,7 +256,7 @@ export async function pack(sources: Source[], textureSize = 512): Promise<Buffer
 
     // Geometry, with smaller numbers where nobody sees the difference.
     const meshes: number[] = [];
-    for (const mesh of json.meshes ?? []) {
+    for (const mesh of source.isBare ? [] : (json.meshes ?? [])) {
       const primitives: Json[] = [];
       for (const primitive of mesh.primitives) {
         const picture = json.materials[primitive.material]?.pbrMetallicRoughness?.baseColorTexture;
@@ -335,7 +342,7 @@ export async function pack(sources: Source[], textureSize = 512): Promise<Buffer
       meshes.push(out.meshes.push({ name: mesh.name, primitives }) - 1);
     }
 
-    const skins = (json.skins ?? []).map((skin: Json) => {
+    const skins = (source.isBare ? [] : (json.skins ?? [])).map((skin: Json) => {
       const { values } = readNumbers(model, skin.inverseBindMatrices);
       out.skins ??= [];
       out.skins.push({
@@ -353,8 +360,8 @@ export async function pack(sources: Source[], textureSize = 512): Promise<Buffer
       delete rest.extras;
       out.nodes.push({
         ...rest,
-        ...(mesh !== undefined && { mesh: meshes[mesh] }),
-        ...(skin !== undefined && { skin: skins[skin] }),
+        ...(mesh !== undefined && !source.isBare && { mesh: meshes[mesh] }),
+        ...(skin !== undefined && !source.isBare && { skin: skins[skin] }),
         ...(children && { children: children.map((child: number) => child + firstNode) }),
       });
     }
@@ -364,15 +371,17 @@ export async function pack(sources: Source[], textureSize = 512): Promise<Buffer
       out.scenes[0].nodes.push(out.nodes.length - 1);
     } else out.scenes[0].nodes.push(...roots);
 
-    for (const [from, to] of Object.entries(source.animations ?? {})) {
+    for (const [to, from] of Object.entries(source.animations ?? {})) {
       const animation = json.animations.find(({ name }: Json) => name === from);
       if (!animation) throw new Error(`${source.file} has no animation "${from}"`);
       const packed: Json = { name: to, channels: [], samplers: [] };
       for (const { sampler, target } of animation.channels) {
         const { input, output } = animation.samplers[sampler];
-        const times = [...readNumbers(model, input).values];
         const { values, size } = readNumbers(model, output);
-        const rows = times.map((_, i) => [...values.subarray(i * size, (i + 1) * size)]);
+        const change = source.changes?.[to]?.(json.nodes[target.node].name, target.path);
+        const times = change?.times ?? [...readNumbers(model, input).values];
+        const rows =
+          change?.rows ?? times.map((_, i) => [...values.subarray(i * size, (i + 1) * size)]);
         const rotation = target.path === "rotation";
         if (rotation) {
           // Two opposite numbers are the same turn. Kept on one side, a line between them is short.

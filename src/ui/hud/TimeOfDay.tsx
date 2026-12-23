@@ -52,8 +52,6 @@ function momentsOf(clock: Clock) {
 /** A clock with the time in the city. It opens, and then the visitor can choose another time. */
 export function TimeOfDay({ game }: { game: Game }) {
   const { clock } = game;
-  const isTalking = useHud((hud) => hud.talk !== null);
-  const isReading = useHud((hud) => hud.reading !== null);
   const [isOpen, setOpen] = useState(false);
   useFreeMouse(isOpen);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -80,9 +78,17 @@ export function TimeOfDay({ game }: { game: Game }) {
 
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
-      const isMine = slider.current?.form?.contains(event.target as Node) ?? false;
+      const isMine =
+        event.target instanceof Node && (slider.current?.form?.contains(event.target) ?? false);
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.code === "KeyN" && !event.repeat && (isMine || !takesKeys(event.target))) {
+      // While a robot speaks, this key skips what it says.
+      const isTaken = useHud.getState().talk?.line != null;
+      if (
+        event.code === "KeyN" &&
+        !event.repeat &&
+        !isTaken &&
+        (isMine || !takesKeys(event.target))
+      ) {
         event.preventDefault();
         setOpen((open) => !open);
       }
@@ -104,18 +110,17 @@ export function TimeOfDay({ game }: { game: Game }) {
   const [low, high] = [clock.noon - 6, clock.noon + 6];
   return (
     <section
-      data-overlay
-      hidden={isReading}
       aria-label={words.time.title}
-      className={`max-w-[calc(100vw-2rem)] rounded-2xl bg-navy/85 text-sm ${isTalking ? "max-[1400px]:hidden" : ""}`}
+      className={`max-w-[calc(100vw-2rem)] text-sm backdrop-blur-sm transition-colors ${isOpen ? "rounded-2xl bg-navy/90" : "rounded-3xl bg-navy/75 hover:bg-navy"}`}
     >
       <button
         ref={button}
         type="button"
         aria-expanded={isOpen}
         aria-controls={panel}
+        title={`${words.time.title} (N)`}
         onClick={() => setOpen(!isOpen)}
-        className="flex w-full items-center gap-2.5 rounded-2xl px-4 py-3 text-left font-medium"
+        className="flex h-11 w-full items-center gap-2 rounded-3xl px-3.5 text-left font-medium"
       >
         <svg viewBox="0 0 20 20" aria-hidden className="size-5 shrink-0 text-cyan">
           {hour > low && hour < high ? (
@@ -133,7 +138,7 @@ export function TimeOfDay({ game }: { game: Game }) {
           )}
         </svg>
         <span className="tabular-nums">{asTime(hour)}</span>
-        <span className="font-normal text-mist">
+        <span className={isOpen ? "font-normal text-mist" : "sr-only"}>
           {chosen === null ? words.time.own : words.time.chosen}
         </span>
       </button>

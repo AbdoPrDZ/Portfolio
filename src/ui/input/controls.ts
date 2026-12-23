@@ -18,6 +18,7 @@ const KEYS = {
   further: ["Minus", "NumpadSubtract"],
   interact: ["KeyE"],
   horn: ["KeyH"],
+  sink: ["KeyC"],
 } as const;
 type Key = keyof typeof KEYS;
 const byCode = new Map<string, Key>(
@@ -202,6 +203,7 @@ export function createControls(view: HTMLElement) {
           jump: pressed.has("jump"),
           brake: held.has("jump"),
           horn: held.has("horn"),
+          sink: held.has("sink"),
         },
         look: {
           turn,

@@ -130,10 +130,15 @@ export const buildingSchema = z.strictObject({
   elevators: z.int().min(1),
   /** How it looks from outside. It changes no wall and no way. */
   facade: z.strictObject({
-    style: z.enum(["plain", "fins", "shades"]),
+    style: z.enum(["plain", "fins", "shades", "modules"]),
     /** Only for the skyline: nobody can go there. */
-    crown: z.enum(["ring", "blades", "steps"]).optional(),
+    crown: z.enum(["ring", "blades", "steps", "terrace"]).optional(),
   }),
+  /**
+   * A building with windows from the floor to the ceiling, a portal, wood, stone and lamps in its rooms, and planting
+   * around it. Its plan and all its ways are the same as without it.
+   */
+  finish: z.literal("crafted").optional(),
   robot: robotSchema,
   floors: z.array(floorSchema).min(2, "a building needs an upper floor"),
   /** The projects whose main exhibition is here. */

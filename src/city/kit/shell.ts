@@ -2,6 +2,7 @@ import { vec } from "../../sim/space.ts";
 import type { Building } from "../schema.ts";
 import { HALL, hasHall, OUTER, SLAB } from "./core.ts";
 import { facadeOf } from "./facade.ts";
+import { portal } from "./portal.ts";
 import { block, rect, wall, type Opening } from "./shapes.ts";
 import type { Door, Part, Rect, Sign } from "./types.ts";
 
@@ -11,13 +12,19 @@ const CANOPY = { half: 3.9, low: 3.45, high: 4.65 };
 export const ENTRANCE = { width: 3.2, height: 3, glass: 3.4, top: 4.6 };
 const SIDE_DOOR = { width: 2.4, height: 2.7 };
 
+/** The wall between two windows, and their lowest and highest point on the ground floor and above it. */
+const WINDOWS = {
+  plain: { between: 0.9, ground: { bottom: 0.5, top: 4.6 }, upper: { bottom: 0.6, top: 3.4 } },
+  crafted: { between: 0.5, ground: { bottom: 0.3, top: 5.25 }, upper: { bottom: 0.12, top: 3.8 } },
+};
+
 /** An even number of windows on each side, so the middle of a wall is never glass. */
-function windows(length: number) {
+function windows(length: number, between = WINDOWS.plain.between) {
   const count = Math.max(2, Math.round(length / 3.1 / 2) * 2);
   const each = length / count;
   return Array.from({ length: count }, (_, i) => ({
     middle: -length / 2 + (i + 0.5) * each,
-    half: (each - 0.9) / 2,
+    half: (each - between) / 2,
   }));
 }
 
@@ -43,6 +50,7 @@ export function buildShell(
   const { width, depth } = building.size;
   const [halfX, halfZ] = [width / 2, depth / 2];
   const hall = hasHall(building);
+  const look = WINDOWS[building.finish ?? "plain"];
   const parts: Part[] = [];
   const doors: Door[] = [
     {
@@ -78,7 +86,7 @@ export function buildShell(
 
   levels.forEach((bottom, level) => {
     const top = (levels[level + 1] ?? roof) - SLAB;
-    const pane = level === 0 ? { bottom: 0.5, top: 4.6 } : { bottom: 0.6, top: 3.4 };
+    const pane = level === 0 ? look.ground : look.upper;
     for (const { name, along, at, length } of sides) {
       const openings: Opening[] = [];
       const taken: { from: number; to: number }[] = [];
@@ -116,7 +124,7 @@ export function buildShell(
           block(line(0.1), bottom, top, { ...trim, stops: "barrier", unseen: true }),
         );
       }
-      for (const { middle, half } of windows(length)) {
+      for (const { middle, half } of windows(length, look.between)) {
         const [from, to] = [middle - half, middle + half];
         if (taken.some((range) => from < range.to && to > range.from)) continue;
         openings.push({ from, to, ...pane, pane: "glass" });
@@ -133,7 +141,7 @@ export function buildShell(
             bottom,
             top,
           },
-          { material: "facade", level: "shell" },
+          { material: level === 0 && building.finish ? "stone" : "facade", level: "shell" },
           openings,
         ),
       );
@@ -181,6 +189,13 @@ export function buildShell(
     edge(rect(-halfX, halfX, -halfZ, -halfZ + OUTER)),
     edge(rect(-halfX, -halfX + OUTER, -halfZ + OUTER, halfZ - OUTER)),
     edge(rect(halfX - OUTER, halfX, -halfZ + OUTER, halfZ - OUTER)),
+    ...facadeOf(building, levels, roof, [edges(width), edges(depth)]),
+  );
+  if (building.finish) {
+    const { parts: entrance, sign } = portal(building);
+    return { parts: [...parts, ...entrance], doors, sign };
+  }
+  parts.push(
     // The roof over the entrance, which carries the name.
     block(rect(-2.8, 2.8, halfZ + 0.08, halfZ + 2.4), 3.2, 3.45, trim),
     block(
@@ -195,7 +210,6 @@ export function buildShell(
       CANOPY.high + 0.14,
       { material: "accent", level: "shell", stops: "none" },
     ),
-    ...facadeOf(building, levels, roof, [edges(width), edges(depth)]),
   );
 
   return {

@@ -45,7 +45,7 @@ which are CC BY 4.0. What the site uses is credited on `/credits`.
 | Our own code | - | Ours | Buildings, stairs, elevators, desks, signs, screens, exhibits, the Arduino car, the shapes of trees and bushes, rugs, bins, planters |
 | [Geist](https://github.com/vercel/geist-font) by Vercel, SIL Open Font License 1.1 | Fetched from Google Fonts by each build, then served by the site | Text | The base fonts until phase 18 |
 | [KayKit](https://github.com/KayKit-Game-Assets) | 6 packs: furniture, city, prototype, space base, restaurant, characters | Low-poly | Nothing any more: replaced in phase 10C |
-| [RobotExpressive](https://github.com/mrdoob/three.js/tree/r187/examples/models/gltf/RobotExpressive) by Tomás Laulhé, modified by Don McCurdy | 1 robot, 14 movements | Low-poly | Stage 1 robot guides |
+| [RobotExpressive](https://github.com/mrdoob/three.js/tree/r187/examples/models/gltf/RobotExpressive) by Tomás Laulhé, modified by Don McCurdy | 1 robot, 14 movements | Low-poly | Robot guides: only its skeleton and 5 movements. The body is our own |
 | [Quaternius](https://quaternius.com) | 5 packs: two animation libraries, nature, sci-fi interiors, robot | Low-poly, painted | The visitor and the movements |
 | [Kenney](https://kenney.nl/assets) | 10 packs: city, roads, buildings, furniture, cars, nature, space, sounds | Low-poly | Nothing now; perhaps button sounds in phase 25 |
 | [Poly Haven](https://polyhaven.com) | 34 models, 7 skies | Realistic | Armchair, sofa, table and bench: `modern_arm_chair_01`, `modern_coffee_table_01`, `modular_street_seating` |
@@ -87,17 +87,19 @@ Limits to remember:
 | Benches, street lights, bins, planters | Poly Haven bench; the rest is our code | The same | Phase 9, realistic since 10C |
 | Trees and plants | Our code with photos of leaves and bark | The same | Phase 9, realistic since 10C |
 | Cars | Challenger, made lighter | The same | Phase 10C |
-| Robot guides | RobotExpressive, coloured per building | Our own design, approved by the owner | Phase 8 |
-| Visitor | The figure in the Quaternius animation library, with its movements | Chosen with the owner | Phase 4 |
-| Inhabitants | The same figure with a visor, ears and lights of our own, 9 movements as a table, near 3,700 and far 1,100 triangles | Chosen by the agent; the owner asked for robots | Phase 10C |
+| Robot guides | RobotExpressive, coloured per building | Our own body on its skeleton (`src/scene/robot/body.ts`), after a picture from the owner | Phase 8, body in phase 19 |
+| Visitor | The skeleton and the movements of the Quaternius animation library | A body of our own on it (`src/scene/people/person.ts`), after a picture from the owner | Phase 4, body in phase 19 |
+| Inhabitants | The same skeleton, 9 movements as a table | Two bodies of our own, each near with 4,450 and far with 1,060 triangles | Phase 10C, bodies in phase 19 |
 | Exhibits | Our code | Our code | Phase 7 |
 | Arduino car and electronic parts | Our code | Our code, finer | Phase 12 |
 | Surfaces | Plain colours | ambientCG or Poly Haven | Phase 19 |
 | Sky | Our code | Our code or Poly Haven | Phase 21 |
-| Sounds | Recordings of FSD50K, cut and turned into loops (`scripts/lib/sound.ts`) | The same, and more | Phase 10C |
+| Sounds | Recordings of FSD50K, cut and turned into loops (`scripts/lib/sound.ts`). Drones and joints of robots are made in code | The same, and more | Phase 10C |
 
 **The visitor** has walking, jogging, sprinting, jumping, landing, talking, sitting and using something. Only the needed
-movements go into `public/assets/`, because the whole library is 6.7 MB.
+movements go into `public/assets/`, because the whole library is 6.7 MB. Nothing that can be seen of its figure is left: `isBare` in
+`scripts/lib/glb.ts` keeps the skeleton only. Who stands, sits, swims or gets into a car moves differently from the library
+(`scripts/lib/stand.ts`, `people.ts`).
 
 **The robot** already walks, runs, waves, nods, shakes its head, sits, dances and gives a thumbs-up. It has no movement for
 turning, pointing or talking. Its head, arms and hands have their own bones, so those three are made in code.
@@ -109,11 +111,10 @@ confirmed where they come from.
 
 ## Downloads by hand
 
-**Nothing is needed for Stage 1.** Two packs have no direct link and are worth having for Stage 2:
+**Nothing is needed for Stage 1.** One pack has no direct link and is worth having for Stage 2:
 
 | Pack | Page | For |
 |---|---|---|
-| Universal Base Characters | https://quaternius.itch.io/universal-base-characters | A more human visitor |
 | Downtown City MegaKit | https://quaternius.itch.io/downtown-city-megakit | Street details |
 
 How:

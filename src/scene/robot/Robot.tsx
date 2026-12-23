@@ -4,16 +4,22 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Quaternion, Vector3, type Group, type Object3D } from "three";
+import { PEOPLE } from "@/sim/people";
 import { ease, mix, type Vec3 } from "@/sim/space";
 import type { Skin } from "@/scene/skins/base";
-import { createFigure, type Clip, type Figure } from "./figure";
+import { createFigure, prepareFigures, type Clip, type Figure } from "./figure";
 
 const MODEL = "/assets/models/robot.glb";
 /** Metres that two steps cover, and the most pairs of steps in a second: faster legs look like a film that runs too fast. */
-const STRIDE = { walk: 1.5, run: 2.9 };
+const STRIDE = { walk: 1.5 * PEOPLE, run: 2.9 * PEOPLE };
 const QUICKEST = 2.3;
 /** From here on it runs. */
 const RUNS = 3.6;
+
+/** From here on the light version is enough, in metres. */
+const NEAR = 9;
+/** Seconds between two blinks, and for one of them. */
+const BLINKS = { every: 4.1, lasts: 0.17 };
 
 /** What a robot does at this moment. */
 export type Pose = {
@@ -46,9 +52,10 @@ export function Robot({
   }, [model, look, accent]);
   useEffect(() => () => figure.dispose(), [figure]);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     if (!place.current) return;
     const now = pose();
+    figure.show(camera.position.distanceTo(from.set(now.at.x, now.at.y + 1, now.at.z)) > NEAR);
     place.current.position.set(now.at.x, now.at.y, now.at.z);
     place.current.rotation.y = now.heading;
     place.current.visible = !now.isHidden;
@@ -134,6 +141,12 @@ function gesture(figure: Moving, now: Pose, delta: number) {
   figure.point = mix(figure.point, isPointing ? 1 : 0, ease(6, delta));
   figure.talk = mix(figure.talk, now.isTalking ? 1 : 0, ease(6, delta));
 
+  // It blinks, sometimes twice, and its eyes get a little larger with the words.
+  const wait = BLINKS.every * (Math.floor(clock / BLINKS.every) % 3 === 1 ? 0.35 : 1);
+  const part = Math.abs(((clock % wait) / BLINKS.lasts) * 2 - 1);
+  const words = Math.sin(clock * 11) * Math.sin(clock * 4.3) * 0.05 * figure.talk;
+  parts.eyes.scale.set(1 + words, part < 1 ? Math.max(0.06, part) : 1 + words, 1);
+
   if (figure.talk > 0.01) {
     const beat = Math.sin(clock * 5.2) * 0.5 + Math.sin(clock * 8.7) * 0.5;
     parts.head.rotation.x += beat * 0.07 * figure.talk;
@@ -152,6 +165,12 @@ function gesture(figure: Moving, now: Pose, delta: number) {
     aim(upper, lower, goal, figure.point);
     aim(lower, hand, goal, figure.point);
   }
+}
+
+/** Makes the bodies while the place loads. */
+export function usePreparedRobots(look: Skin["robot"]) {
+  const model = useGLTF(MODEL, false, false);
+  useMemo(() => prepareFigures(model, look), [model, look]);
 }
 
 useGLTF.preload(MODEL, false, false);

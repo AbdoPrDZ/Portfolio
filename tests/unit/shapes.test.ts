@@ -176,7 +176,8 @@ describe("the inhabitant in the file", () => {
   /** The place of a point in one row of the table. */
   function pointIn(shape: number, point: number, row: number): V3 {
     const { places, bones } = about.shapes[shape];
-    const own = new Float32Array(data, start + places.at + point * 12, 3);
+    const small = new Int16Array(data, start + places.at + point * 6, 3);
+    const own = [...small].map((value) => (value / 32767) * about.reach);
     const [a, b, share] = new Uint8Array(data, start + bones.at + point * 4, 3) as unknown as V3;
     const out: V3 = [0, 0, 0];
     for (const [bone, part] of [
@@ -198,12 +199,12 @@ describe("the inhabitant in the file", () => {
     return low;
   };
 
-  it("has two versions within their budget, and all of its movements", () => {
-    const [near, far] = about.shapes.map(
+  it("has two bodies with two versions within their budget, and all of its movements", () => {
+    const triangles = about.shapes.map(
       ({ order }: { order: { count: number } }) => order.count / 3,
     );
-    expect(near).toBeLessThan(4000);
-    expect(far).toBeLessThan(1200);
+    expect(triangles).toHaveLength(4);
+    for (const [i, many] of triangles.entries()) expect(many).toBeLessThan(i % 2 ? 1200 : 4600);
     expect(Object.keys(about.clips).sort()).toEqual(
       ["getUp", "run", "sit", "sitDown", "sitTalk", "stand", "stroll", "talk", "walk"].sort(),
     );
@@ -219,9 +220,11 @@ describe("the inhabitant in the file", () => {
       about.clips as Record<string, { start: number; rows: number }>,
     )) {
       for (const row of [first, first + Math.floor(rows / 2), first + rows - 1]) {
-        expect(lowest(0, row), name).toBeGreaterThan(-0.06);
-        // Somebody who runs is in the air for a moment.
-        expect(lowest(0, row), name).toBeLessThan(name === "run" ? 0.3 : 0.06);
+        for (const shape of [0, 2]) {
+          expect(lowest(shape, row), name).toBeGreaterThan(-0.06);
+          // Somebody who runs is in the air for a moment.
+          expect(lowest(shape, row), name).toBeLessThan(name === "run" ? 0.3 : 0.06);
+        }
       }
     }
   });

@@ -1,7 +1,8 @@
 import { exhibitTexts } from "../content/exhibits/index.ts";
 import { projects } from "../content/projects/index.ts";
-import type { ExhibitText, ExhibitTexts, Project, Show } from "../content/schema.ts";
-import { basisOf } from "./places.ts";
+import type { ExhibitText, ExhibitTexts, Project, Show, ShowOf } from "../content/schema.ts";
+import { buildings } from "./data/buildings/index.ts";
+import { basisOf, exhibitsIn } from "./places.ts";
 import type { Basis, Exhibit, ExhibitType } from "./schema.ts";
 
 /** Everything that an exhibit shows. The panel and the 3D model are both made from it. */
@@ -19,6 +20,22 @@ export type ExhibitContent = {
 };
 
 const findProject = (id: string) => projects.find((project) => project.id === id);
+
+/** What an exhibit of this type shows about a project, if there is one: its layers, or its modules. */
+export function showOf<Type extends Show["type"]>(
+  project: string,
+  type: Type,
+): ShowOf<Type> | undefined {
+  if (findProject(project)?.visibility !== "show") return undefined;
+  for (const building of buildings)
+    for (const { id, exhibit } of exhibitsIn(building)) {
+      const show = texts(id);
+      const isOwn = exhibit.about.length === 1 && exhibit.about[0] === project;
+      if (isOwn && exhibit.type === type && show?.type === type) return show as ShowOf<Type>;
+    }
+  return undefined;
+}
+const texts = (id: string) => exhibitTexts[id]?.show;
 
 /** A story wall without words of its own tells what the record of its project says. */
 function storyOf(about: Project[]): Show | undefined {

@@ -52,7 +52,7 @@ content records -> city data -> building kit -> simulation -> scene
 ## One step of the simulation
 
 `createGame` runs these in order: remember where everybody was, doors, elevators (they carry who stands inside), physics,
-cars, visitor (who does not walk while a car holds them), exhibits, robots, inhabitants. These two come last, so they
+cars, visitor (who does not walk while a car or a seat holds them), exhibits, robots, inhabitants. These two come last, so they
 answer to where the visitor is now. The camera runs once per picture. Whatever the visitor can do somewhere is an *offer* (`src/sim/interaction/`): the
 game chooses one, the prompt shows it, and `game.interact()` does it.
 
@@ -67,6 +67,17 @@ and the memory of what was said) and its guide, which decides. `src/scene/robot/
 and inside, with the same answers (`area.ts`), and `crowd.ts` decides who comes and who goes. They use the body of the
 robots. `src/lib/speech/` is the voice, behind one interface. `src/ui/dialogue/` shows the lines and the menu.
 
+`src/sim/nav/finder.ts` brings a visitor to a room that they chose: it lights the way, calls the elevator and chooses the floor.
+Getting into a car is a row of places and movements in the space of the car (`src/sim/car/boarding.ts`), and sitting is
+`src/sim/player/rest.ts`. Both only hold the body of the visitor; a key always lets them go. The camera has one switch,
+`camera.see(first)`; in a car it takes the eyes of the driver from `cars.eyes()`.
+
+**Who flies a drone is at two places.** `game.player` stays where the figure stands, and `game.eye()` is where the picture comes from.
+What loads, who lives in the streets, light and sound follow `game.eye()`. Doors, guides, exhibits and offers follow the
+player. New code has to choose one of them. `src/sim/drone/` has the flight, the air with everything that is in the way
+(`air.ts`, without Rapier), and the ways of the drones that fly by themselves, which come from `src/city/kit/airways.ts`.
+`src/scene/player/pilot.ts` leads the hands of the figure to the goggles and the remote after the clip.
+
 ## How it is drawn
 
 A picture may cost at most 140 draw calls in Stage 1 (blueprint, "Interim budget"), so nothing is drawn by itself that could
@@ -76,12 +87,25 @@ be drawn with its neighbours.
   `scripts/assets.ts` puts them there. So a few materials are enough for everything (`src/scene/surfaces.ts`): matte, outer,
   satin, clear and glow, `veil` for windows that fade, and `airy` for street objects, which open before the camera. Photos
   of furniture and of plants are in two pictures, `objects.webp` and `plants.webp`.
+- **The final look** ([art guide](../blueprints/PRS_LAND.art.md)) is a second skin, `src/scene/skins/final.ts`, and `skinOf()` says which
+  building wears it. There a point also says which *grain* it has, how rough and how metallic it is
+  (`src/scene/materials/boxes.ts`). One program, `fine.ts`, draws all of these, so a building stays one draw call. All grains are
+  in one picture without colours, `materials.webp`; the colour stays in the points.
+- A building with `finish: "crafted"` also gets the parts of `modules.ts`, `portal.ts`, `fittings.ts`, `garden.ts` and `walls.ts` in the
+  kit. They are only put on: `facade.test.ts` and `crafted.test.ts` check that they block nobody.
+- The light in the rooms of a crafted building is worked out once from its plan (`materials/room-light.ts`), and the shade under
+  things in the streets is painted once for the whole city (`materials/contact.ts`).
 - **`lit(material, "outside" | "inside")`** in `src/scene/sky/air.ts` gives every surface the light of its place: sun or moon,
   sky, haze, far shadows and headlights outside, lamps inside. A material without it looks wrong at night. Programs of our own
   (water, smoke) use `OPEN_LIGHT` from the same file.
 - **Never add, remove or switch a light, or `castShadow`, while the city runs.** Every program would be made again. Change its
   strength instead.
-- Plants are one draw call (`src/scene/foliage/`), cars two (`src/scene/car/`), tyre marks and smoke one each. The marks only
+- Figures made in code are put together with `src/scene/model/maker.ts`: the guides (`robot/body.ts`), the drones
+  (`drone/shapes.ts`), and the two bodies of the visitor and the inhabitants (`people/person.ts`, with the plates of `model/plates.ts`).
+  A body asks only for the places of the bones, so the site makes the one of the visitor when it loads, and `npm run assets` packs those of the
+  inhabitants. After a change in `person.ts`, make `people.bin` again. `/dev/people` shows all of them.
+   Drones use the paint and the glass of the cars, so they need no program of their own.
+- Plants are one draw call (`src/scene/foliage/`), cars and drones two each (`src/scene/car/`, `drone/`), tyre marks and smoke one each. The marks only
   darken what is there, so they are right in every light.
 - Inhabitants are two draw calls, near and far (`src/scene/crowd/`). They have no bones in Three.js: all moments of their
   movements are rows of one table, `people.bin`, and the graphics card reads its row by itself. A new movement is a line in
@@ -99,7 +123,8 @@ be drawn with its neighbours.
 - **Times are only true when nothing else uses the graphics card.** Another browser window with the city in it can make them
   twice as long. Counts of draw calls, triangles and programs stay right.
 - The Three.js animation writes only the bones that change. What we add to a bone after it must be taken back before the next
-  picture, or it adds up: `rest` in `Robot.tsx` and `Visitor.tsx`.
+  picture, or it adds up: `rest` in `Robot.tsx`, and `createMemory` in `player/bones.ts` for the visitor. The order there is: undo, clips,
+  `manner.ts` (lean, look, knees, slope), `pilot.ts` (hands with goggles and remote).
 - `src/sim/streaming/` decides which floors and exhibits are there. The scene only follows its list.
 - What every building has is drawn for the whole city at once where possible: all doors are two draw calls, all name signs
   one.

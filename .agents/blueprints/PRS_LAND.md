@@ -100,7 +100,35 @@ User decisions, 2026-12-22 and 23, sixth round, while driving and walking:
 28. **The city sounds real**: the car, water, birds, wind, the night, steps, doors, elevators, and people who talk.
 29. **After one click the mouse turns the view without a button held down.** Escape gives the mouse back.
 
-Decisions 19 to 28 bring parts of phases 21, 22 and 25 forward. Decision 7 stays the order for everything else.
+User decisions, 2026-12-23, seventh round, the visual redesign:
+
+30. **The look comes now, and visual quality is the highest priority.** This changes decision 7: phases 18 and 19 come before
+    phase 13.
+31. **The look is stylized architectural realism**: modern geometry, buildings with their own outline, real materials, natural
+    landscape, daylight with soft shadows, and only a little blue and cyan. The details are in the
+    [art guide](PRS_LAND.art.md).
+32. **One place is finished first**: a street, a technology building with its entrance and its whole interior, a way to find each
+    floor, one project exhibition, and a small interface that shows only what is needed. No other building is redesigned before
+    the owner has approved it.
+33. **A project exhibition shows** an introduction, the technology stack, the architecture as a picture, screenshots, and links to
+    GitHub and to a live demo.
+34. **People are larger, and visitors can sit down.** They get into a car and out of it through its door. A car has two headlights,
+    and its lights shine on the street.
+35. **Visitors can also see through their own eyes.** The key V changes the view.
+36. **Drones fly in the city, and the visitor can fly one.** Then their figure stands on the ground with goggles on its eyes and a
+    remote in its hand, and the picture is that of the drone. It never enters a building, and E ends the flight anywhere. The look
+    follows a picture from the owner, without a name or a logo.
+37. **The guides have a body of our own**, after a picture from the owner: a round head with a dark face, two large round eyes of
+    light, bronze metal and lines of light. The picture has a watermark and no licence, so only its style was taken.
+38. **The visitor and the inhabitants have two bodies of our own**, after two pictures from the owner. One has a black visor with two
+    curved eyes of blue light. The other has a clean helmet with an empty black visor and a round blue light in its chest. The
+    visitor has the first one, and the inhabitants have both. Only the style of the pictures was taken.
+39. **The visitor moves with weight.** They stand at ease, lean into a start and a turn, brake against their speed, look where the
+    camera looks, give way in the knees when they land, and put their feet on the slope. Speeds and jumps stay as they were.
+40. **Robots are heard when they move**: small motors in their joints, and light plates under their feet. The sound is made in code.
+
+Decisions 19 to 28 bring parts of phases 21, 22 and 25 forward. After phase 19 the order of decision 7 goes on, unless the owner
+says otherwise.
 
 Decision 8 replaces the earlier proposal to leave some buildings exterior-only. Decision 7 replaces the proposal to polish
 one small slice first.
@@ -338,9 +366,10 @@ This is Stage 2, designed together with the owner after the city works. What is 
 
 - Identity from the draft: modern futuristic architecture in glass, steel and concrete; deep navy, graphite, white, electric
   blue, cyan accents. Beautiful by day and by night. Professional, not dark cyberpunk.
-- Stage 2 opens with an **art direction** step: several looks for the plaza and one reception, as rendered pictures. The
-  owner chooses before anything is applied to 24 buildings.
-- One place is then taken to final quality as the reference for everything else.
+- The owner gave the **art direction** themselves (decision 31), so there are no several looks to choose from. It is written down
+  in the [art guide](PRS_LAND.art.md), with its materials, light, parts and roadmap.
+- One place is taken to final quality as the reference for everything else: the ERP & Odoo Tower and its square. The owner
+  approves it before anything is applied to other buildings.
 - It covers architecture and materials, light and sky, landscape and street life, the visitor and the robots, interiors,
   sound and voice, and the opening scene.
 

@@ -39,7 +39,13 @@ export const maturitySchema = z.enum([
   "learning project",
 ]);
 
-export const linkSchema = z.strictObject({ label: text, url, licence: text.optional() });
+export const linkSchema = z.strictObject({
+  label: text,
+  url,
+  licence: text.optional(),
+  /** It leads to the running project, and not to its code. */
+  demo: z.literal(true).optional(),
+});
 
 /** Other people's work that a project builds on. */
 export const creditSchema = z.strictObject({ name: text, work: text, url: url.optional() });

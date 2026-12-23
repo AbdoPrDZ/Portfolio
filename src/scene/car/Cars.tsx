@@ -18,7 +18,7 @@ import type { Skin } from "@/scene/skins/base";
 import { CAR, CAR_SCALE } from "@/sim/car/body";
 import type { Car, Cars as AllCars } from "@/sim/car/cars";
 import type { Game } from "@/sim/game";
-import { clamp, direction, ease, mix } from "@/sim/space";
+import { clamp, direction, ease, mix, soft } from "@/sim/space";
 import { carShapes, type CarShape } from "./shapes";
 import { carGlass, carPaint } from "./surface";
 
@@ -31,12 +31,14 @@ const LEANS = { pitch: 0.0042, roll: 0.0034 };
 const SPINS = 20;
 /** Metres per second at which the spokes begin to blur, and at which only the blur is left. */
 const BLURS = { from: 5, to: 13 };
+/** How much light the brake lights give to the street, by day, at night, and at night while nobody brakes. */
+const BRAKES = { day: 5, night: 7, waits: 0.9 };
 /** A wheel goes so far up and down to stay on the ground, in metres. */
 const SPRING = 0.09;
 
 const [turn, more] = [new Quaternion(), new Quaternion()];
 const [euler, spot, size] = [new Euler(0, 0, 0, "YXZ"), new Vector3(), new Vector3()];
-const [wheel, ground, own] = [new Matrix4(), new Matrix4(), new Vector4()];
+const [wheel, ground, away, own] = [new Matrix4(), new Matrix4(), new Matrix4(), new Vector4()];
 
 /** Where a car is, with everything that stands in it. Its sizes are those of the file. */
 export function carMatrix(
@@ -52,6 +54,16 @@ export function carMatrix(
     size.setScalar(CAR_SCALE),
   );
 }
+
+const DOORS = [
+  { name: "door-left", of: "left", side: 1 },
+  { name: "door-right", of: "right", side: -1 },
+] as const;
+/** Where the front edge of a door is, in the sizes of the file, and how far it opens: 64 degrees. */
+const HINGE = { x: 0.9, z: 0.775, opens: 1.12 };
+
+/** What the driver holds: its place in the sizes of the file, how much it leans, and its turns for one of the wheels. */
+const STEERING = { at: new Vector3(0.4, 0.85, 0.36), leans: 0.42, turns: 5 };
 
 const WHEELS = [1, -1].flatMap((side) =>
   [CAR.axles.front, CAR.axles.rear].map((along) => ({
@@ -82,9 +94,12 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
     return { batch, ids };
   };
   const solid = batchOf(
-    ["body", "body-far", "wheel", "wheel-far", "brake-front", "brake-rear"],
+    [
+      ...["body", "body-far", "wheel", "wheel-far", "brake-front", "brake-rear"],
+      ...["door-left", "door-left-far", "door-right", "door-right-far", "steering"],
+    ] as CarShape[],
     carPaint,
-    cars.all.length * 9,
+    cars.all.length * 12,
   );
   const glass = batchOf(["glass", "glass-far", "blur", "shade"], carGlass, cars.all.length * 6);
   solid.batch.castShadow = solid.batch.receiveShadow = true;
@@ -93,6 +108,14 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
   const fleet = cars.all.map((car, i) => {
     const paint = new Color(skin.car.paints[i % skin.car.paints.length]!);
     const body = solid.batch.addInstance(solid.ids["body-far"]);
+    const doors = DOORS.map(({ name }) => {
+      const id = solid.batch.addInstance(solid.ids[`${name}-far`]);
+      solid.batch.setColorAt(id, own.set(paint.r, paint.g, paint.b, 0));
+      return id;
+    });
+    const steering = solid.batch.addInstance(solid.ids.steering);
+    solid.batch.setColorAt(steering, own.set(1, 1, 1, 0));
+    solid.batch.setVisibleAt(steering, false);
     const windows = glass.batch.addInstance(glass.ids["glass-far"]);
     solid.batch.setColorAt(body, own.set(paint.r, paint.g, paint.b, 0));
     glass.batch.setColorAt(windows, own.set(1, 1, 1, 0));
@@ -119,6 +142,8 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
       car,
       paint,
       body,
+      doors,
+      steering,
       windows,
       wheels,
       brakesOf,
@@ -139,12 +164,15 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
   });
   type One = (typeof fleet)[number];
 
-  function setShapes({ body, windows, wheels, brakesOf }: One, isNear: boolean) {
+  function setShapes(one: One, isNear: boolean) {
+    const { body, doors, steering, windows, wheels, brakesOf } = one;
     const far = isNear ? "" : "-far";
     solid.batch.setGeometryIdAt(body, solid.ids[`body${far}`]);
+    for (const [i, { name }] of DOORS.entries())
+      solid.batch.setGeometryIdAt(doors[i]!, solid.ids[`${name}${far}`]);
     glass.batch.setGeometryIdAt(windows, glass.ids[`glass${far}`]);
     for (const id of wheels) solid.batch.setGeometryIdAt(id, solid.ids[`wheel${far}`]);
-    for (const id of brakesOf) solid.batch.setVisibleAt(id, isNear);
+    for (const id of [...brakesOf, steering]) solid.batch.setVisibleAt(id, isNear);
   }
   solid.batch.onBeforeShadow = (...pass) => {
     // Nobody sees in a shadow how many corners a car has.
@@ -200,12 +228,33 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
         one.spun += clamp(view.rolled - one.rolled, -SPINS * seconds, SPINS * seconds);
         one.rolled = view.rolled;
         const { pitch, roll } = one.lean;
-        const now = `${view.at.x} ${view.at.z} ${view.heading} ${view.steer.toFixed(4)} ${pitch.toFixed(5)} ${roll.toFixed(5)}`;
+        const open = DOORS.map(({ of }) => {
+          const { before, now } = one.car.doors[of];
+          return mix(before, now, game.between);
+        });
+        const now = `${open} ${view.at.x} ${view.at.z} ${view.heading} ${view.steer.toFixed(4)} ${pitch.toFixed(5)} ${roll.toFixed(5)}`;
         if (now === one.last) continue;
         one.last = now;
         carMatrix(one.matrix, view, one.lean);
         solid.batch.setMatrixAt(one.body, one.matrix);
         glass.batch.setMatrixAt(one.windows, one.matrix);
+        for (const [i, { side }] of DOORS.entries()) {
+          // Around its front edge, softly at both ends.
+          const angle = -side * HINGE.opens * soft(open[i]!);
+          euler.set(0, angle, 0);
+          wheel.compose(
+            spot.set(HINGE.x * side, 0, HINGE.z),
+            more.setFromEuler(euler),
+            size.setScalar(1),
+          );
+          wheel.multiply(away.makeTranslation(-HINGE.x * side, 0, -HINGE.z));
+          solid.batch.setMatrixAt(one.doors[i]!, wheel.premultiply(one.matrix));
+        }
+        // It leans to the driver, and turns around its own middle.
+        euler.set(STEERING.leans, 0, 0);
+        wheel.compose(STEERING.at, more.setFromEuler(euler), size.setScalar(1));
+        wheel.multiply(away.makeRotationZ(-view.steer * STEERING.turns));
+        solid.batch.setMatrixAt(one.steering, wheel.premultiply(one.matrix));
         // The wheels stay on the ground while the body leans.
         carMatrix(ground, view);
         glass.batch.setMatrixAt(one.shade, ground);
@@ -226,19 +275,29 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
         }
       }
       // The headlights of the car that the visitor drives light up everything before it.
-      const { uBeam, uBeamAt, uBeamTo } = air.uniforms;
+      const { uBeam, uBeamAt, uBeamTo, uBeamSide, uTail, uTailAt } = air.uniforms;
       uBeam.value = mine ? air.uniforms.uNight.value : 0;
+      uTail.value.z = 0;
       if (mine) {
         const { at, heading, pitch } = mine.body.view(game.between);
-        const ahead = direction(heading);
-        uBeamAt.value.set(at.x + ahead.x * CAR.front, at.y + 0.75, at.z + ahead.z * CAR.front);
-        uBeamTo.value.set(ahead.x, Math.sin(pitch) - 0.05, ahead.z).normalize();
+        const [ahead, left] = [direction(heading), direction(heading + Math.PI / 2)];
+        const { side, up, front } = CAR.lamps;
+        uBeamAt.value.set(at.x + ahead.x * front, at.y + up, at.z + ahead.z * front);
+        uBeamTo.value.set(ahead.x, Math.sin(pitch), ahead.z).normalize();
+        uBeamSide.value.set(left.x * side, 0, left.z * side);
+        uTailAt.value.set(at.x + ahead.x * CAR.rear, at.y, at.z + ahead.z * CAR.rear);
+        const night = uBeam.value;
+        const brakes = mine.body.braking
+          ? mix(BRAKES.day, BRAKES.night, night)
+          : night * BRAKES.waits;
+        uTail.value.x = mix(uTail.value.x, brakes, ease(18, seconds));
+        uTail.value.z = 1;
       }
     },
     dispose() {
       solid.batch.dispose();
       glass.batch.dispose();
-      air.uniforms.uBeam.value = 0;
+      air.uniforms.uBeam.value = air.uniforms.uTail.value.z = 0;
     },
   };
 }

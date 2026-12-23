@@ -5,20 +5,21 @@ import { useRef, useState } from "react";
 import type { Game } from "@/sim/game";
 import { groundDistance, type Vec3 } from "@/sim/space";
 import type { Skin } from "@/scene/skins/base";
-import { Robot } from "./Robot";
+import { Robot, usePreparedRobots } from "./Robot";
 
 /** Somebody outside can see a robot through the windows from this far. */
 const NEAR = 38;
 
 /** The robots of the buildings near the visitor. */
 export function Robots({ game, skin }: { game: Game; skin: Skin }) {
+  usePreparedRobots(skin.robot);
   const [near, setNear] = useState<string[]>([]);
   const wait = useRef(0);
   useFrame((_, delta) => {
     wait.current -= delta;
     if (wait.current > 0) return;
     wait.current = 0.4;
-    const { at } = game.player.view();
+    const { at } = game.eye();
     const now = game.guides
       .filter((guide) => guide.isVisited || groundDistance(guide.rider.at, at) < NEAR)
       .map(({ id }) => id);

@@ -40,10 +40,14 @@ describe.each(each)("%s", (_, building) => {
       // Only the bands and the roof over the entrance reach out a little, and what is far above everybody.
       const shell = part.level === "shell";
       const isHigh = shell && part.at.y - part.size.y / 2 > 5;
-      const out = isHigh ? 0.75 : shell ? 0.09 : 0;
+      // A crafted building has deeper slabs and a real porch. Both are over the heads of people.
+      const isCrafted = building.finish === "crafted";
+      const out = isHigh ? (isCrafted ? 2.75 : 0.75) : shell ? 0.09 : 0;
       expect(Math.max(-x0, x1)).toBeLessThanOrEqual(width / 2 + out);
       expect(-z0).toBeLessThanOrEqual(depth / 2 + out);
-      expect(z1).toBeLessThanOrEqual(depth / 2 + (shell ? 2.5 : 0));
+      expect(z1).toBeLessThanOrEqual(depth / 2 + (shell ? (isCrafted ? 4.3 : 2.5) : 0));
+      if (isCrafted && part.at.y - part.size.y / 2 < 2.5)
+        expect(z1, `${part.material} at the feet of people`).toBeLessThanOrEqual(depth / 2 + 1.8);
     }
   });
 

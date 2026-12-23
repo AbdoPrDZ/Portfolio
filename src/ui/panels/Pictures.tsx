@@ -1,5 +1,7 @@
 import { mediaFiles, mediaSlots } from "@/content/media";
 
+export const hasPicture = (id: string) => Boolean(mediaFiles[id]);
+
 /** The approved pictures of an exhibit. A place without one stays out of sight. */
 export function Pictures({ slots }: { slots: string[] }) {
   const pictures = slots.flatMap((id) => {

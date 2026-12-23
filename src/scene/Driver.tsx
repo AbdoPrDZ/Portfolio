@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { PerspectiveCamera, type Camera } from "three";
 import type { Game } from "@/sim/game";
+import { groundDistance } from "@/sim/space";
 import { useHud, type Cabin, type Talk } from "@/store/hud";
 import type { Controls } from "@/ui/input/controls";
 
@@ -23,7 +24,21 @@ function tellHud(game: Game) {
     blocked: cabin.blocked,
   };
   if (JSON.stringify(now) !== JSON.stringify(hud.cabin)) useHud.setState({ cabin: now });
-  const { reading } = game;
+  const { reading, where, finder, choosing } = game;
+  const building = where?.building.layout.building;
+  if (building?.id !== hud.here?.building || where?.level !== hud.here?.level) {
+    const { id, name, floors } = building ?? {};
+    useHud.setState({
+      here: where && {
+        building: id!,
+        name: name!,
+        level: where.level,
+        title: floors![where.level]!.title,
+      },
+    });
+  }
+  if (finder.goal !== hud.goal) useHud.setState({ goal: finder.goal });
+  if (choosing !== hud.choosing) useHud.setState({ choosing });
   if (reading?.id !== hud.reading?.id || reading?.machine.version !== hud.reading?.version) {
     useHud.setState({ reading: reading && { id: reading.id, version: reading.machine.version } });
   }
@@ -44,6 +59,24 @@ function tellDrive(game: Game, isTime: boolean) {
   const speed = Math.round(Math.abs(mine.body.speed) * 3.6);
   const boost = Math.ceil(mine.body.boost.left * 25) * 4;
   if (isTime && (speed !== hud.speed || boost !== hud.boost)) useHud.setState({ speed, boost });
+}
+
+/** How high the drone of the visitor is, and how fast. */
+function tellFlight(game: Game, isTime: boolean) {
+  const { drones } = game;
+  const hud = useHud.getState();
+  const isDark = drones?.isDark ?? false;
+  if (isDark !== hud.dark) useHud.setState({ dark: isDark });
+  if (!drones?.mine || !drones.flies) {
+    if (hud.flight) useHud.setState({ flight: null });
+    return;
+  }
+  if (hud.flight && !isTime) return;
+  const { at, speed } = drones.mine.flight;
+  const high = Math.max(0, Math.round(at.y - drones.air.floor(at.x, at.z)));
+  const pace = Math.round(speed * 3.6);
+  if (high !== hud.flight?.high || pace !== hud.flight?.speed)
+    useHud.setState({ flight: { high, speed: pace } });
 }
 
 /** What the robot says and does. The object is new only when something in it changed. */
@@ -92,19 +125,27 @@ export function Driver({ game, controls }: { game: Game; controls: Controls | nu
       tellHud(game);
       tellTalk(game);
       tellDrive(game, isTime);
+      tellFlight(game, isTime);
     }
-    const { at, target, fov } = game.camera;
+    const { at, target, fov, roll } = game.camera;
     camera.position.set(at.x, at.y, at.z);
     camera.lookAt(target.x, target.y, target.z);
+    if (roll) camera.rotateZ(roll);
     widen(camera, fov);
 
     const visitor = game.player.view(game.between).at;
+    if (isTime && !useHud.getState().moved && groundDistance(visitor, game.level.start.at) > 6)
+      useHud.setState({ moved: true });
     if (isTime) {
       // For the browser tests, which have no other way to know where the visitor is.
       gl.domElement.dataset.at = [visitor.x, visitor.y, visitor.z]
         .map((n) => n.toFixed(2))
         .join(" ");
       gl.domElement.dataset.motion = game.player.motion;
+      const drone = game.drones?.view(1)?.at;
+      gl.domElement.dataset.drone = drone
+        ? [drone.x, drone.y, drone.z].map((n) => n.toFixed(2)).join(" ")
+        : "";
     }
   }, -1);
 

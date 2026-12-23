@@ -1,5 +1,23 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { enter, place, recordProblems, until } from "../support/view";
+
+/** Out of the cabin, straight on. Who stands in a corner of it goes along the wall until the door is before them. */
+async function leave(page: Page, panel: Locator) {
+  await page.keyboard.down("KeyW");
+  const isOut = () =>
+    panel.waitFor({ state: "hidden", timeout: 2500 }).then(
+      () => true,
+      () => false,
+    );
+  for (const side of [null, "KeyA", "KeyD"]) {
+    if (side) await page.keyboard.down(side);
+    const isDone = await isOut();
+    if (side) await page.keyboard.up(side);
+    if (isDone) break;
+  }
+  await expect(panel).toBeHidden();
+  await page.keyboard.up("KeyW");
+}
 
 test.use({ viewport: { width: 900, height: 700 } });
 
@@ -31,9 +49,7 @@ test("a visitor rides an elevator with the keyboard alone", async ({ page }) => 
 
   // The visitor was turned to the door, so forward is the way out.
   await page.waitForTimeout(1200);
-  await page.keyboard.down("KeyW");
-  await expect(panel).toBeHidden();
-  await page.keyboard.up("KeyW");
+  await leave(page, panel);
   expect((await place(page)).y).toBeGreaterThan(8);
   expect(errors).toEqual([]);
 });
@@ -54,7 +70,5 @@ test("the buttons of the cabin work with the mouse, and walking goes on after th
   await expect(first).toHaveAttribute("aria-pressed", "true");
   await expect(first).toHaveAttribute("aria-current", "location", { timeout: 15_000 });
   await page.waitForTimeout(1200);
-  await page.keyboard.down("KeyW");
-  await expect(panel).toBeHidden();
-  await page.keyboard.up("KeyW");
+  await leave(page, panel);
 });

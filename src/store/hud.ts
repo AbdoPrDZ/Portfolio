@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Trip } from "@/sim/car/cars";
 import type { ElevatorState } from "@/sim/elevator/elevator";
+import type { Goal } from "@/sim/nav/finder";
 import type { GuideState, Mode } from "@/sim/robot/guide";
 
 /** Where the thumb started and where it is now, in pixels of the page. */
@@ -17,8 +18,14 @@ export type Cabin = {
   blocked: boolean;
 };
 
+/** The building and the floor that the visitor is in. */
+export type Here = { building: string; name: string; level: number; title: string };
+
 /** The car that the visitor sits in: where it goes by itself, if they do not drive. */
 export type Drive = { trip: Pick<Trip, "stop" | "state"> | null };
+
+/** The drone that the visitor flies: metres over the ground, and kilometres an hour. */
+export type Flying = { high: number; speed: number };
 
 /** What the card of the robot shows. */
 export type Talk = {
@@ -49,6 +56,14 @@ type Hud = {
   clicks: number;
   /** What the visitor can do where they stand. */
   offer: { id: string; label: string } | null;
+  /** Where they are, while they are in a building. */
+  here: Here | null;
+  /** The room to which lights show the way. */
+  goal: Goal | null;
+  /** The list of floors is open. */
+  choosing: boolean;
+  /** They have walked a little, so they know how. */
+  moved: boolean;
   /** The elevator that they stand in. */
   cabin: Cabin | null;
   /** The car that they sit in. */
@@ -57,6 +72,10 @@ type Hud = {
   speed: number;
   /** What is left of its boost, in percent, in steps of four: finer ones nobody sees. */
   boost: number;
+  /** The drone that they fly, once they see what it sees. */
+  flight: Flying | null;
+  /** For a moment nothing is seen, because the goggles of a drone go on or come off. */
+  dark: boolean;
   /** The exhibit that they read. `version` changes with its state. */
   reading: { id: string; version: number } | null;
   talk: Talk | null;
@@ -64,6 +83,10 @@ type Hud = {
   voice: boolean;
   /** The visitor wants to hear the city: the car, the water, the doors. */
   sound: boolean;
+  /** They see the city through their own eyes, and not from behind. */
+  first: boolean;
+  /** While they fly: through the camera of the drone, and not the drone from behind. */
+  lens: boolean;
 };
 
 /** What the layer on top of the 3D view shows. The simulation knows nothing about it. */
@@ -73,12 +96,20 @@ export const useHud = create<Hud>(() => ({
   looks: false,
   clicks: 0,
   offer: null,
+  here: null,
+  goal: null,
+  choosing: false,
+  moved: false,
   cabin: null,
   drive: null,
   speed: 0,
   boost: 100,
+  flight: null,
+  dark: false,
   reading: null,
   talk: null,
   voice: true,
   sound: true,
+  first: false,
+  lens: true,
 }));

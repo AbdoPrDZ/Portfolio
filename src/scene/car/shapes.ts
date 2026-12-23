@@ -20,6 +20,7 @@ const KINDS: Record<CarPart, [number, number, number, number]> = {
   signal: [0, 0.4, 0, 0],
   mirror: [0, 1.6, 0, 0],
   glass: [0, 1, 0, 0],
+  leather: [0, 0.25, 0, 0],
 };
 
 const IN_THE_FILE = [
@@ -31,11 +32,16 @@ const IN_THE_FILE = [
   "brake-rear",
   "glass",
   "glass-far",
+  "door-left",
+  "door-right",
+  "door-left-far",
+  "door-right-far",
+  "steering",
 ] as const;
 export type CarShape = (typeof IN_THE_FILE)[number] | "blur" | "shade";
 
 /** Something soft and dark that is seen through: its strength is in the second number of each point. */
-function soft(
+export function soft(
   points: { at: [number, number, number]; light: [number, number, number]; strong: number }[],
   index: number[],
   colour: string,

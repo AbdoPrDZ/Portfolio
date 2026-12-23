@@ -7,6 +7,7 @@ export function TouchControls({ controls }: { controls: Controls | null }) {
   const device = useHud((hud) => hud.device);
   const stick = useHud((hud) => hud.stick);
   const isDriving = useHud((hud) => hud.drive !== null);
+  const isFlying = useHud((hud) => hud.flight !== null);
   if (device !== "touch") return null;
 
   const push = stick ? Math.hypot(stick.dx, stick.dy) : 0;
@@ -28,7 +29,7 @@ export function TouchControls({ controls }: { controls: Controls | null }) {
       <button
         type="button"
         data-overlay
-        className="absolute right-6 bottom-8 size-20 touch-none rounded-full border-2 border-white/40 bg-navy/60 font-medium select-none active:bg-electric"
+        className={`absolute right-6 size-20 touch-none rounded-full border-2 border-white/40 bg-navy/60 font-medium select-none active:bg-electric ${isFlying ? "bottom-30" : "bottom-8"}`}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
           controls?.press("jump");
@@ -36,8 +37,22 @@ export function TouchControls({ controls }: { controls: Controls | null }) {
         }}
         onLostPointerCapture={() => controls?.hold("jump", false)}
       >
-        {isDriving ? words.help.driving.brake : words.help.jump}
+        {isDriving ? words.help.driving.brake : isFlying ? words.drone.up : words.help.jump}
       </button>
+      {isFlying && (
+        <button
+          type="button"
+          data-overlay
+          className="absolute right-6 bottom-6 size-20 touch-none rounded-full border-2 border-white/40 bg-navy/60 font-medium select-none active:bg-electric"
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            controls?.hold("sink", true);
+          }}
+          onLostPointerCapture={() => controls?.hold("sink", false)}
+        >
+          {words.drone.down}
+        </button>
+      )}
     </>
   );
 }

@@ -6,6 +6,7 @@ import { Color, Frustum, Matrix4, Quaternion, Sphere, Vector3, type Camera } fro
 import type { Skin } from "@/scene/skins/base";
 import type { Person } from "@/sim/crowd/crowd";
 import type { Game } from "@/sim/game";
+import { PEOPLE } from "@/sim/people";
 import { clamp, groundDistance, place, type Vec3 } from "@/sim/space";
 import { isInThePicture } from "@/scene/robot/Robots";
 import { createMany, loadFigures, type Clip, type Drawn, type Figures } from "./figures";
@@ -47,13 +48,20 @@ function clipOf({ citizen }: Person, speed: number): Clip {
 
 /** What the inhabitants look like, from what they do. */
 function createStage(figures: Figures, skin: Skin) {
-  const near = createMany(figures.near.clone(), MOST);
-  const far = createMany(figures.far.clone(), MOST);
+  const kinds = figures.kinds.map(({ near, far }) => ({
+    near: { many: createMany(near.clone(), MOST), drawn: [] as Drawn[] },
+    far: { many: createMany(far.clone(), MOST), drawn: [] as Drawn[] },
+  }));
+  const all = kinds.flatMap(({ near, far }) => [near, far]);
   const shown = new Map<number, Shown>();
   const { looks: colours } = skin.crowd;
   looks.uJoints.value.set(skin.crowd.joints);
   looks.uGlow.value.set(skin.crowd.light);
-  const [frustum, view, ball] = [new Frustum(), new Matrix4(), new Sphere(new Vector3(), 1.3)];
+  const [frustum, view, ball] = [
+    new Frustum(),
+    new Matrix4(),
+    new Sphere(new Vector3(), 1.3 * PEOPLE),
+  ];
   const [turn, size, spot] = [new Quaternion(), new Vector3(), new Vector3()];
   const eye: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -87,17 +95,17 @@ function createStage(figures: Figures, skin: Skin) {
     one.part = Math.min(1, one.part + seconds / TURNS);
     const pace = PACES[clip as keyof typeof PACES];
     if (figures.clips[clip].ends) one.time = since;
-    else one.time += pace ? (seconds * speed) / (pace * look.size) : seconds;
+    else one.time += pace ? (seconds * speed) / (pace * look.size * PEOPLE) : seconds;
     return one;
   }
 
   return {
-    meshes: [near.mesh, far.mesh],
+    meshes: all.map(({ many }) => many.mesh),
     draw(game: Game, camera: Camera, seconds: number) {
       view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(view);
       Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z });
-      const drawn = { near: [] as Drawn[], far: [] as Drawn[] };
+      for (const one of all) one.drawn.length = 0;
       const known = new Set<number>();
       for (const person of game.crowd.people) {
         const { citizen, ground, room } = person;
@@ -109,7 +117,7 @@ function createStage(figures: Figures, skin: Skin) {
         one.free = clamp(one.free + (hides ? -seconds : seconds) * 5, 0, 1);
         const there = seen * one.free;
         const away = groundDistance(world, eye);
-        ball.center.set(world.x, world.y + 0.9, world.z);
+        ball.center.set(world.x, world.y + 0.9 * PEOPLE, world.z);
         if (there <= 0.02 || (away > SHADOWS && !frustum.intersectsSphere(ball))) continue;
 
         const { start, rows, seconds: long, ends } = figures.clips[one.clip];
@@ -122,10 +130,11 @@ function createStage(figures: Figures, skin: Skin) {
         view.compose(
           spot.set(world.x, world.y, world.z),
           turn.setFromAxisAngle(UP, facing),
-          size.setScalar(citizen.look.size),
+          size.setScalar(citizen.look.size * PEOPLE),
         );
         const part = one.part * one.part * (3 - 2 * one.part);
-        drawn[away < NEAR ? "near" : "far"].push({
+        const body = kinds[citizen.id % kinds.length]!;
+        body[away < NEAR ? "near" : "far"].drawn.push({
           place: [...view.elements],
           body: one.body,
           second: one.second,
@@ -134,18 +143,16 @@ function createStage(figures: Figures, skin: Skin) {
           room,
         });
       }
-      near.draw(drawn.near.slice(0, MOST));
-      far.draw(drawn.far.slice(0, MOST));
+      for (const { many, drawn } of all) many.draw(drawn.slice(0, MOST));
       for (const id of shown.keys()) if (!known.has(id)) shown.delete(id);
     },
     dispose() {
-      near.dispose();
-      far.dispose();
+      for (const { many } of all) many.dispose();
     },
   };
 }
 
-/** The inhabitants of the city: one draw call for those who are near, and one for the others. */
+/** The inhabitants of the city: for each kind of body one draw call for those who are near, and one for the others. */
 export function Crowd({ game, skin }: { game: Game; skin: Skin }) {
   const [stage, setStage] = useState<ReturnType<typeof createStage> | null>(null);
   useEffect(() => {

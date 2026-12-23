@@ -5,9 +5,43 @@ and the numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0 
 
 ## [Unreleased]
 
+### Added
+
+- **A first finished place.** The ERP & Odoo Tower is a new building of stone, bronze, wood and glass, with an entrance roof, lit
+  rooms, planting and a roof terrace. Its square has stone slabs, grass and new trees. The other buildings keep their old form
+  until this look is approved.
+- Materials with grain, relief and reflections, soft shade under everything that stands on the ground, and light in rooms that is
+  worked out from the floor plan.
+- The J-ERP floor is a complete project exhibition: four large panels on its walls, and the whole project in a second tab of each
+  exhibit, with its stack, architecture, links and picture places.
+- **The own eyes.** V changes between the view from behind and the own eyes, also in the driver's seat.
+- **A guide to every floor.** F shows all floors and rooms of a building. Lights on the floor lead to the chosen room, and the
+  elevator goes there by itself.
+- **Drones.** Nine of them fly over streets, squares and the lake. Eight more wait on round tables, the first one near the start.
+  A visitor puts the goggles on, takes the remote and flies it over the whole city: E to begin and to end, C to go down.
+- **Robots can be heard.** Small motors turn in their joints and light plates touch the ground: when the visitor, the people and the
+  guides walk, sit down, stand up, jump or turn.
+- Visitors can sit down on couches, armchairs and benches.
+- The cars have a cabin, a steering wheel and doors that open. Visitors get in and out through them.
+
 ### Changed
 
+- The interface is one row of small buttons and the present floor. The help folds itself up after the first steps.
+- The robots that explain the buildings have a new body: a round head with a dark face, two large eyes of light, and bronze metal.
+- The visitor and the people of the city have two new bodies: white and dark armour over black joints, with thin blue lights. One
+  has two curved eyes of light, the other an empty black visor.
+- The visitor moves with weight: they stand at ease, lean into starts and turns, brake softly, land in their knees, look where the
+  camera looks, and put their feet on the slope.
+- People are larger, so they fit the doors and the furniture.
+- Cars have two headlights, and the light of brakes and boost falls on the street.
+- Swimmers lie in the water and not above it.
 - Replaced the browser icon with the supplied monogram.
+
+### Fixed
+
+- The street could be seen through the floor of an open car.
+- Steps were silent while looking through the own eyes.
+- A car could get stuck between a lamp and a bush on the squares.
 
 ## [0.1.0] - 2026-12-23
 

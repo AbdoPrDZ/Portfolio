@@ -3,6 +3,7 @@ import type { Game } from "@/sim/game";
 import { clamp, groundDistance } from "@/sim/space";
 import { createCarSound, hearCar, type CarSound } from "./car";
 import { createCityNoises, type CityNoises } from "./city";
+import { createDroneSound, type DroneSound } from "./drone";
 import { createMixer } from "./mixer";
 
 /** While a robot speaks, everything else is so much quieter. */
@@ -26,6 +27,7 @@ export function createSound() {
   let mixer: ReturnType<typeof createMixer> | null = null;
   let car: CarSound | null = null;
   let city: CityNoises | null = null;
+  let drones: DroneSound | null = null;
   let gone = false;
 
   async function load(from: string) {
@@ -40,6 +42,7 @@ export function createSound() {
     const around = await load("/assets/sounds/city.bin");
     if (gone) return;
     city = createCityNoises(sounds, mixer.city, around);
+    drones = createDroneSound(sounds, mixer.city);
     state = "plays";
     const own = await load("/assets/sounds/car.bin");
     if (!gone) car = createCarSound(sounds, mixer.car, own);
@@ -86,8 +89,9 @@ export function createSound() {
         [mixer.city, LISTENS.city],
       ] as const)
         bus.gain.setTargetAtTime(isSpeaking ? quiet : 1, at, 0.25);
-      const ears = game.player.view().at;
+      const ears = game.eye().at;
       city.follow(game, at);
+      drones?.follow(game, at);
       if (game.cars && car) {
         car.follow(hearCar(game.cars), at);
         car.horn(game.cars.horn, at);
@@ -106,8 +110,9 @@ export function createSound() {
       gone = true;
       car?.dispose();
       city?.dispose();
+      drones?.dispose();
       void ctx?.close();
-      ctx = mixer = car = city = null;
+      ctx = mixer = car = city = drones = null;
     },
   };
 }

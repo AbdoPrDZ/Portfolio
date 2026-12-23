@@ -23,9 +23,27 @@ import {
 import { carGlass, carPaint, PART } from "./car/surface";
 import { warmCrowd } from "./crowd/figures";
 import { senseSurface } from "./exhibits/car/sense";
-import { robotSurface } from "./robot/figure";
+import { visitorSurface } from "./player/surface";
+import { MADE, robotSurface } from "./robot/surface";
+import { fineWindows } from "./materials/fine";
 import type { Skin } from "./skins/base";
+import { finalSkin } from "./skins/final";
 import { signSurface, surfacesOf, veilSurface } from "./surfaces";
+
+/** What the fine surfaces want to know about each point. */
+function fine(shape: BufferGeometry) {
+  const made = shape.clone();
+  for (const name of ["skinIndex", "skinWeight"]) made.deleteAttribute(name);
+  for (const [name, size] of [
+    ["make", 4],
+    ["rim", 4],
+    ["along", 4],
+    ["room", 1],
+  ] as const) {
+    made.setAttribute(name, new Float32BufferAttribute(new Float32Array(3 * size), size));
+  }
+  return made;
+}
 
 /** For so many pictures they are really drawn: only then is the graphics card ready. */
 const PICTURES = 3;
@@ -80,11 +98,18 @@ function everyKind(skin: Skin) {
     many.castShadow = material === several.satin;
     add(many);
   }
-  // Robots have colours without a fourth number, and that already needs another program.
+  // Robots say at each point what it is made of.
   const body = nothing(3);
+  body.deleteAttribute("uv");
+  body.setAttribute(MADE, new Float32BufferAttribute(new Float32Array(12), 4));
   const robot = new SkinnedMesh(body, robotSurface);
   robot.bind(new Skeleton([new Bone()]), new Matrix4());
-  add(robot).castShadow = true;
+  const visitor = new SkinnedMesh(body, visitorSurface);
+  visitor.bind(robot.skeleton, new Matrix4());
+  for (const one of [robot, visitor]) {
+    one.receiveShadow = true;
+    add(one).castShadow = true;
+  }
 
   // Cars come as a batch, and say in one more number what each point is made of.
   const car = nothing(3);
@@ -101,13 +126,20 @@ function everyKind(skin: Skin) {
     return batch;
   });
 
+  const made = fine(shape);
+  const final = surfacesOf(finalSkin);
+  const fades = fineWindows({ fades: true });
+  for (const material of [final.walls, final.outer, final.windows])
+    add(new Mesh(made, material)).castShadow = true;
+  for (const material of [final.glass, fades]) add(new Mesh(made, material));
+
   const crowd = warmCrowd();
   add(crowd.mesh);
 
   const dispose = () => {
     for (const thing of [
       ...[shape, bare, flat, body, car, picture, board, veil, sign, robot.skeleton],
-      ...[...cars, crowd],
+      ...[...cars, crowd, made, fades],
     ]) {
       thing.dispose();
     }

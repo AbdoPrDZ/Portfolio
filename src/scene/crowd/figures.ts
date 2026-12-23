@@ -18,7 +18,10 @@ export type Clips = Record<Clip, { start: number; rows: number; seconds: number;
 type Numbers = { at: number; count: number };
 type About = {
   bones: number;
+  /** The largest number of a place, in metres. */
+  reach: number;
   clips: Clips;
+  /** For each kind of body the version for near, and then that for far. */
   shapes: Record<"places" | "lights" | "bones" | "order", Numbers>[];
   table: Numbers & { largest: number };
 };
@@ -103,7 +106,13 @@ export async function loadFigures(url: string) {
     const { places, lights, bones, order } = shape;
     geometry.setAttribute(
       "position",
-      new BufferAttribute(new Float32Array(data, start + places.at, places.count), 3),
+      new BufferAttribute(
+        Float32Array.from(
+          new Int16Array(data, start + places.at, places.count),
+          (value) => (value / 32767) * about.reach,
+        ),
+        3,
+      ),
     );
     geometry.setAttribute(
       "normal",
@@ -116,8 +125,12 @@ export async function loadFigures(url: string) {
     geometry.setIndex(new BufferAttribute(new Uint16Array(data, start + order.at, order.count), 1));
     return geometry;
   };
-  const [near, far] = about.shapes.map(geometryOf) as [BufferGeometry, BufferGeometry];
-  return { clips, near, far, moves };
+  const shapes = about.shapes.map(geometryOf);
+  const kinds = Array.from({ length: shapes.length / 2 }, (_, i) => ({
+    near: shapes[i * 2]!,
+    far: shapes[i * 2 + 1]!,
+  }));
+  return { clips, kinds, moves };
 }
 export type Figures = Awaited<ReturnType<typeof loadFigures>>;
 

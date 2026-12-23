@@ -1,6 +1,8 @@
 import { packSounds, readSounds, type Sound } from "@/lib/audio/bank";
 import { createNoises } from "@/sim/noises";
 import { vec } from "@/sim/space";
+import { rotors } from "@/sound/drone";
+import { hum, MOVES, tap, whirr } from "@/sound/joints";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -96,6 +98,59 @@ describe("the sounds of the city", () => {
     for (const { id, rate, samples } of sounds.filter((one) => /^(step|voice)/.test(one.id))) {
       const first = samples.subarray(0, Math.round(rate * (id.startsWith("step") ? 0.08 : 0.5)));
       expect(Math.max(...first.map(Math.abs)), id).toBeGreaterThan(0.1);
+    }
+  });
+});
+
+describe("the propellers of a drone", () => {
+  it("go on without a click, and are never too loud", () => {
+    const wave = rotors(24000);
+    expect(Math.max(...wave.map(Math.abs))).toBeCloseTo(0.9, 2);
+    const steps = wave.map((value, i) => Math.abs(value - wave[(i + 1) % wave.length]!));
+    // From its last point to its first one it is not further than anywhere else.
+    expect(steps.at(-1)).toBeLessThan(Math.max(...steps.subarray(0, -1)) + 1e-6);
+  });
+});
+
+/** The tone of a motor, in hertz: how often its slowest waves come, without the teeth of its gears. */
+function toneOf(whole: Float32Array, rate = 24000) {
+  const wide = 40;
+  const samples = whole.map((_, i) => {
+    const near = whole.subarray(Math.max(0, i - wide), i + wide);
+    return near.reduce((sum, value) => sum + value, 0) / near.length;
+  });
+  let [turns, before] = [0, 0];
+  for (const value of samples) {
+    if (value > 0 && before <= 0) turns++;
+    before = value;
+  }
+  return (turns / samples.length) * rate;
+}
+
+describe("the joints of a robot", () => {
+  const moves = Object.entries(MOVES).map(([id, move]) => ({
+    id,
+    rate: 24000,
+    samples: whirr(move),
+  }));
+  it("start and stop without a click, and are never too loud", () => {
+    for (const one of [...moves, { id: "tap", rate: 24000, samples: tap() }]) {
+      isSmooth(one);
+      expect(Math.max(...one.samples.map(Math.abs)), one.id).toBeCloseTo(0.9, 2);
+    }
+    const wave = hum();
+    const steps = wave.map((value, i) => Math.abs(value - wave[(i + 1) % wave.length]!));
+    expect(steps.at(-1)).toBeLessThan(Math.max(...steps.subarray(0, -1)) + 1e-6);
+  });
+  it("sound like motors that get faster and slower again", () => {
+    for (const { id, samples } of moves) {
+      const part = (from: number, to: number) =>
+        toneOf(samples.subarray(samples.length * from, samples.length * to));
+      if (id === "give") expect(part(0.15, 0.4), id).toBeGreaterThan(part(0.7, 0.95) * 1.2);
+      else expect(part(0.3, 0.6), id).toBeGreaterThan(part(0, 0.15) * 1.1);
+      // Neither a deep drone nor a whistle.
+      expect(toneOf(samples), id).toBeGreaterThan(110);
+      expect(toneOf(samples), id).toBeLessThan(1000);
     }
   });
 });

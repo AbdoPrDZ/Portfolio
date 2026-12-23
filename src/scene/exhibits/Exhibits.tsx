@@ -5,6 +5,7 @@ import { useState, type ComponentType } from "react";
 import type { Show } from "@/content/schema";
 import type { Game } from "@/sim/game";
 import type { Exhibit } from "@/sim/interaction/exhibits";
+import { skinOf } from "@/scene/skins";
 import type { Skin } from "@/scene/skins/base";
 import { Comparison, Switchboard } from "./choices";
 import { LayerModel, ObjectWithCallouts } from "./models";
@@ -66,7 +67,12 @@ export function Exhibits({ game, skin }: { game: Game; skin: Skin }) {
       {exhibits.all
         .filter(({ id }) => shown.includes(id))
         .map((exhibit) => (
-          <One key={exhibit.id} exhibit={exhibit} game={game} skin={skin} />
+          <One
+            key={exhibit.id}
+            exhibit={exhibit}
+            game={game}
+            skin={game.level.buildings ? skinOf(exhibit.id.split(".")[0]!) : skin}
+          />
         ))}
     </>
   );

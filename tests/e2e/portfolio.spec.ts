@@ -184,6 +184,7 @@ test("developer pages are not in the published site", async ({ request }) => {
     "/dev/city",
     "/dev/building/b1",
     "/dev/exhibits",
+    "/dev/people",
     "/dev/robots",
     "/dev/sound",
   ]) {

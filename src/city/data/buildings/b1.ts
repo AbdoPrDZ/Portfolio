@@ -9,7 +9,8 @@ export const b1: Building = {
   core: "back-left",
   stairs: 1,
   elevators: 2,
-  facade: { style: "fins", crown: "blades" },
+  facade: { style: "modules", crown: "terrace" },
+  finish: "crafted",
   robot: { name: "Ledger", accent: "#d99a1c", voice: { pitch: 0.85, rate: 1.0 } },
   floors: [
     {

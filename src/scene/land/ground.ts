@@ -1,20 +1,12 @@
-import {
-  BufferGeometry,
-  CanvasTexture,
-  Color,
-  Float32BufferAttribute,
-  RepeatWrapping,
-  SRGBColorSpace,
-} from "three";
-import type { Paving } from "@/city/kit/land";
+import { BufferGeometry, Color, Float32BufferAttribute } from "three";
+import type { Paved, Paving } from "@/city/kit/land";
 import { scatter } from "@/city/kit/flat";
 import { acrossLake, draped, heightAt, net, softNormalAt, waterAt } from "@/city/kit/terrain";
 import type { Point } from "@/city/plan";
 import { clamp } from "@/sim/space";
+import { GRAIN_NAMES, GRAINS, type Grain } from "@/scene/materials/sheet";
 import type { Skin } from "@/scene/skins/base";
 
-/** One picture of the stones covers this many metres. */
-const TILE = 2.4;
 /** The grass is a little lower than the stones, so the two never fight for the same place. */
 const LOW = -0.05;
 /** Here the fine net ends and the mountains begin: behind the hedge. */
@@ -22,69 +14,48 @@ const NEAR = 275;
 /** Further than the fog lets anybody see. */
 const FAR = 640;
 
-function repeated(size: number, draw: (paint: CanvasRenderingContext2D) => void) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  draw(canvas.getContext("2d")!);
-  const texture = new CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.colorSpace = SRGBColorSpace;
-  // More would hardly be sharper, and the ground is half of most pictures.
-  texture.anisotropy = 4;
-  return texture;
+/** What each kind of paving is made of. */
+const STONES: Record<Paved, Grain> = {
+  stone: "slabs",
+  light: "slabs",
+  dark: "setts",
+  line: "setts",
+  road: "asphalt",
+  mark: "asphalt",
+};
+/** Nowhere near a line. */
+const NO_LINE = 9;
+
+/** How far a point is from the middle of a long piece of ground, to the left or to the right. */
+function fromMiddle(piece: Point[]) {
+  const [a, b, c, d] = piece as [Point, Point, Point, Point];
+  const between = ([ax, ay]: Point, [bx, by]: Point): Point => [(ax + bx) / 2, (ay + by) / 2];
+  const long = ([ax, ay]: Point, [bx, by]: Point) => Math.hypot(ax - bx, ay - by);
+  const [from, to] =
+    long(a, b) > long(b, c) ? [between(b, c), between(d, a)] : [between(a, b), between(c, d)];
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const far = Math.hypot(dx, dy) || 1;
+  return ([x, y]: Point) => ((x - from[0]) * dy - (y - from[1]) * dx) / far;
 }
-const grey = (value: number) => `rgb(${value} ${value} ${value})`;
 
-/** Stones in rows, nearly white: the colour of the ground is in its points. */
-export const stoneTexture = () =>
-  repeated(256, (paint) => {
-    const random = scatter(5);
-    const [rows, columns] = [4, 2];
-    const [w, h] = [256 / columns, 256 / rows];
-    paint.fillStyle = grey(214);
-    paint.fillRect(0, 0, 256, 256);
-    for (let row = 0; row < rows; row++) {
-      for (let column = -1; column < columns; column++) {
-        // The stone at the edge is the same one that begins again on the other side.
-        const seed = scatter(row * 7 + ((column + columns) % columns) * 3 + 1);
-        seed();
-        paint.fillStyle = grey(240 + Math.floor(seed() * 15));
-        paint.fillRect(column * w + (row % 2) * (w / 2) + 1.5, row * h + 1.5, w - 3, h - 3);
-      }
-    }
-    for (let i = 0; i < 500; i++) {
-      paint.fillStyle = `rgb(120 130 150 / ${random() * 0.08})`;
-      paint.fillRect(random() * 256, random() * 256, 1 + random() * 2, 1 + random() * 2);
-    }
-  });
-
-/** Short strokes, lighter and darker than the grass itself. */
-export const grassTexture = () =>
-  repeated(256, (paint) => {
-    const random = scatter(9);
-    paint.fillStyle = grey(236);
-    paint.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 2600; i++) {
-      const [x, y, long] = [random() * 256, random() * 256, 3 + random() * 6];
-      paint.strokeStyle = random() < 0.5 ? "rgb(255 255 255 / 0.5)" : "rgb(150 165 130 / 0.35)";
-      paint.lineWidth = 1 + random();
-      paint.beginPath();
-      paint.moveTo(x, y);
-      paint.lineTo(x + (random() - 0.5) * 4, y - long);
-      paint.stroke();
-    }
-  });
-
-/** The ground of streets and squares with its colours. A round one gets rows of stones that follow the circle. */
+/**
+ * The ground of streets and squares with its colours. A round one gets rows of stones that follow the circle. Its
+ * points also say of which grain they are, and how far they are from the middle of a line.
+ */
 export function pavingGeometry(paving: Paving[], { land }: Skin) {
   const made = numbers();
+  const paved: number[] = [];
   for (const { of, pieces, round } of paving) {
     const { r, g, b } = new Color(of === "bed" ? land.grass : land.paved[of]);
+    const grain = of === "bed" ? "grass" : STONES[of];
+    const { metres } = GRAINS[grain];
+    const layer = GRAIN_NAMES.indexOf(grain);
     for (const piece of pieces) {
+      const aside = of === "line" ? fromMiddle(piece) : () => NO_LINE;
       const away = piece.map(([x, y]) => Math.hypot(x, y));
       // The same number of whole stones around the circle, wherever the piece is.
       const middle = away.reduce((a, b) => a + b, 0) / away.length;
-      const stones = Math.round((Math.PI * 2 * middle) / TILE);
+      const stones = Math.round((Math.PI * 2 * middle) / metres);
       const start = Math.atan2(piece[0]![1], piece[0]![0]);
       for (const part of draped(piece)) {
         const first = made.positions.length / 3;
@@ -94,14 +65,15 @@ export function pavingGeometry(paving: Paving[], { land }: Skin) {
           made.positions.push(x, high, -y);
           made.normals.push(normal.x, normal.y, normal.z);
           made.colours.push(r, g, b);
+          paved.push(layer, aside(at));
           if (!round) {
-            made.uvs.push(x / TILE, y / TILE);
+            made.uvs.push(x / metres, y / metres);
             continue;
           }
           let angle = Math.atan2(y, x);
           if (angle - start > Math.PI) angle -= Math.PI * 2;
           if (angle - start < -Math.PI) angle += Math.PI * 2;
-          made.uvs.push((angle / (Math.PI * 2)) * stones, Math.hypot(x, y) / TILE);
+          made.uvs.push((angle / (Math.PI * 2)) * stones, Math.hypot(x, y) / metres);
         }
         // Seen from above the corners must go around to the left.
         const area = part.reduce((sum, { at: [x, y] }, i) => {
@@ -117,7 +89,9 @@ export function pavingGeometry(paving: Paving[], { land }: Skin) {
       }
     }
   }
-  return geometryOf(made);
+  const geometry = geometryOf(made);
+  geometry.setAttribute("paved", new Float32BufferAttribute(paved, 2));
+  return geometry;
 }
 
 /** Pieces of the meadow on each side of the city: what is behind the camera is then not drawn. */
@@ -157,7 +131,7 @@ export function meadowGeometries({ land }: Skin) {
     made.normals.push(normal.x, normal.y, normal.z);
     made.colours.push(r, g, b);
     // On a rock wall the picture goes down with the wall.
-    made.uvs.push(x / 3, (height - y) / 3);
+    made.uvs.push(x / GRAINS.grass.metres, (height - y) / GRAINS.grass.metres);
   };
 
   const geometries = [];

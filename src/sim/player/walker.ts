@@ -1,3 +1,4 @@
+import { PEOPLE } from "../people.ts";
 import { add, vec, type Vec3 } from "../space.ts";
 import type { Land, World } from "../world.ts";
 
@@ -12,7 +13,7 @@ const STEEPEST = Math.cos((50 * Math.PI) / 180);
 /** The ground is felt with a small ball, so nobody hangs in the air next to an edge. */
 const FOOT = 0.12;
 /** Where the water is deeper than this, the feet find no ground, and the water carries the body. */
-export const FLOATS = 1.32;
+export const FLOATS = 1.32 * PEOPLE;
 
 /** What carries somebody at a place: the ground, or deep water. */
 export function floorAt(land: Land, x: number, z: number) {

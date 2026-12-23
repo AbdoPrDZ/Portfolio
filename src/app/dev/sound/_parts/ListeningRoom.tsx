@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import type { Sound } from "@/lib/audio/bank";
 import { TURNS } from "@/sim/car/engine";
 import { createCarSound, type CarSound, type Heard } from "@/sound/car";
+import { createJoints, MOVES, type MoveId } from "@/sound/joints";
 import { createMixer } from "@/sound/mixer";
 import { Player, toBuffer } from "@/sound/player";
 import { DRIVE, loadCar, renderDrive } from "./drive";
 
-type Room = { ctx: AudioContext; out: AudioNode; car: CarSound; sounds: Sound[] };
+type Joints = ReturnType<typeof createJoints>;
+type Room = { ctx: AudioContext; out: AudioNode; car: CarSound; joints: Joints; sounds: Sound[] };
 
 const REST: Heard = {
   rpm: TURNS.idle,
@@ -53,8 +55,10 @@ export function ListeningRoom() {
   const enter = () => {
     if (room.current) return room.current;
     const ctx = new AudioContext();
-    const out = createMixer(ctx).car;
-    return (room.current = { ctx, out, sounds, car: createCarSound(ctx, out, sounds) });
+    const mixer = createMixer(ctx);
+    const [out, car] = [mixer.car, createCarSound(ctx, mixer.car, sounds)];
+    const joints = createJoints(ctx, new Player(ctx, mixer.city), mixer.city);
+    return (room.current = { ctx, out, sounds, car, joints });
   };
   const play = (buffer: (ctx: AudioContext) => AudioBuffer, loops = 0) => {
     const { ctx, out } = enter();
@@ -123,6 +127,51 @@ export function ListeningRoom() {
           </label>
         ))}
       </div>
+      <h2 className="mt-8 text-lg font-semibold">Robots</h2>
+      <p className="mt-1 text-mist">
+        Louder than in the city, where they are only a part of the steps.
+      </p>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {(Object.keys(MOVES) as MoveId[]).map((id) => (
+          <li key={id}>
+            <button
+              type="button"
+              className={button}
+              onClick={() => {
+                const { ctx, joints } = enter();
+                joints.does(id, { loud: 0.3, side: 0 }, ctx.currentTime + 0.02);
+              }}
+            >
+              {id}
+            </button>
+          </li>
+        ))}
+        {(
+          [
+            ["walks", 1.3],
+            ["runs", 8.6],
+          ] as const
+        ).map(([name, speed]) => (
+          <li key={name}>
+            <button
+              type="button"
+              className={button}
+              onClick={() => {
+                const { ctx, joints } = enter();
+                const every = speed > 2 ? 0.34 : 0.56;
+                for (let i = 0; i < 8; i++)
+                  joints.step(
+                    { loud: 0.3, side: i % 2 ? -0.1 : 0.1 },
+                    speed,
+                    ctx.currentTime + 0.02 + i * every,
+                  );
+              }}
+            >
+              {name}
+            </button>
+          </li>
+        ))}
+      </ul>
       <h2 className="mt-8 text-lg font-semibold">Every sound</h2>
       <ul className="mt-3 flex flex-wrap gap-2">
         {sounds.map((sound) => (

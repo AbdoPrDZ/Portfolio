@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { isCalm } from "@/scene/motion";
+import { air } from "@/scene/sky/air";
 import { CAR } from "@/sim/car/body";
 import type { Car, Cars } from "@/sim/car/cars";
 import type { Game } from "@/sim/game";
@@ -20,6 +21,8 @@ const COLOURS = { rubber: [0.97, 0.97, 1], dust: [0.5, 0.4, 0.27] } as const;
 /** Where the flames of a boost come out, in metres from the middle of the car, and how long they are. */
 const PIPES = { side: 0.58, high: 0.36, along: CAR.rear + 0.12, long: 0.95 };
 const FLAME = [0.08, 0.3, 1] as const;
+/** How much light the flames give to the street. */
+const GLOW = { day: 7, night: 6 };
 
 /** Pictures at the start in which everything is drawn. */
 const FIRST = 4;
@@ -90,16 +93,20 @@ function createTraces(cars: Cars, game: Game) {
 
   function flames(car: Car | null, seconds: number) {
     const goal = car?.body.boost.on ? 1 : 0;
+    const { value: light } = air.uniforms.uTail;
     if (goal === 0 && burns === 0) return;
     burns = mix(burns, goal, ease(goal ? 14 : 9, seconds));
     if (!car || burns < 0.02) {
-      burns = 0;
+      burns = light.y = 0;
       smoke.quench();
       return;
     }
     const { at, heading, pitch } = car.body.view(game.between);
     const each = FLAMES / 2;
-    const long = PIPES.long * burns * (isCalm() ? 1 : 0.82 + Math.random() * 0.36);
+    const flickers = isCalm() ? 1 : 0.82 + Math.random() * 0.36;
+    const long = PIPES.long * burns * flickers;
+    // They light up the street and the rear of the car.
+    light.y = burns * flickers * mix(GLOW.day, GLOW.night, air.uniforms.uNight.value);
     for (let i = 0; i < FLAMES; i++) {
       const part = (i % each) / (each - 1);
       const along = PIPES.along - part * long;
@@ -137,6 +144,7 @@ function createTraces(cars: Cars, game: Game) {
       smoke.points.visible = drawn <= FIRST || !smoke.isEmpty;
     },
     dispose() {
+      air.uniforms.uTail.value.y = 0;
       tracks.dispose();
       smoke.dispose();
     },

@@ -20,20 +20,14 @@ const ROCKS = 4;
 /** What is made in code: simple, and in the colours of the skin. The zero point is on the ground. */
 function shapesOf(role: StreetRole, { land }: Skin): Shape[] {
   const { width } = STREET_SIZES[role];
-  const post = (at: Shape["at"], size: Shape["size"], colour = land.metal): Shape => ({
-    is: "cylinder",
-    round: 10,
-    at,
-    size,
-    colour,
-  });
   switch (role) {
     case "lamp":
       return [
-        post([0, 0.12, 0], [0.34, 0.24, 0.34]),
-        post([0, 2.3, 0], [0.12, 4.4, 0.12]),
-        post([0, 4.5, 0], [1.1, 0.1, 1.1]),
-        { ...post([0, 4.42, 0], [0.86, 0.08, 0.86], land.light), shines: 1 },
+        // A slim square mast with a flat head, and the light on its lower side.
+        { at: [0, 0.02, 0], size: [0.34, 0.04, 0.34], colour: land.metal },
+        { at: [0, 2.3, 0], size: [0.1, 4.56, 0.1], colour: land.metal },
+        { at: [0, 4.6, 0], size: [1.24, 0.07, 0.24], colour: land.metal },
+        { at: [0, 4.555, 0], size: [1.12, 0.02, 0.15], colour: land.light, shines: 1 },
       ];
     case "post":
       return [

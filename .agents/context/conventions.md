@@ -14,6 +14,8 @@ Status: built. All commands work.
 - Layouts name roles (`wall.main`, `desk.reception`), never a material, colour or model.
 - Text shown to visitors lives in content records or line files, never inside a component. English first, with room for
   Arabic (right-to-left) and French.
+- A key of the interface is registered with `useKey` (`src/ui/input/useKey.ts`), which is silent while somebody types. A new button
+  goes into the row of `Dock.tsx`, never into a corner of its own.
 - Words of the interface are in `src/content/words.ts`. Data of an exhibit is `show`, beside its title and text in
   `src/content/exhibits/`. Its lengths are what fits on the boards; `/dev/exhibits` shows every type.
 - Data is checked with Zod when the site is built, not while a visitor plays. Records are plain objects that import only
@@ -66,7 +68,7 @@ Status: built. All commands work.
   loads only from `public/assets/`.
 - No file without a recorded source and licence. The owner approves anything that costs money.
 - Models and textures are compressed, with several detail levels. Budgets: [blueprint, "Performance
-  targets"](../blueprints/PRS_LAND.md#performance-targets). Before phase 18, at most half of each desktop budget.
+  targets"](../blueprints/PRS_LAND.md#performance-targets). The interim budget there counts until the whole city has its final look.
 
 ## Accessibility
 

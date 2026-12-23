@@ -25,7 +25,11 @@ const FRAME = [
 ];
 const PANE = [{ at: vec(0, 0.5, 0), size: vec(0.84, 0.92, 0.02) }];
 
-const WHITE = new Color("#ffffff");
+/** What the doors of a skin look like. */
+export const doorColours = ({ materials }: Skin) => ({
+  frame: new Color(materials.trim.colour),
+  pane: new Color(materials.glass.colour),
+});
 
 /** A door of two leaves, as it is in this picture. */
 export type DoorView = {
@@ -37,6 +41,8 @@ export type DoorView = {
   ahead: number;
   /** From 0 to 1. */
   open: number;
+  /** The colours of its frame and its glass, when they are not those of the skin. */
+  colours?: { frame: Color; pane: Color };
 };
 
 /** Many sliding doors in two draw calls. Each of them is asked for each picture. */
@@ -56,12 +62,13 @@ export function Leaves({
   const shown = useRef<string[]>([]);
   const last = useRef<unknown>(null);
   const shapes = useMemo(() => {
-    const { trim, glass } = skin.materials;
+    // White, because each door has colours of its own.
     return {
-      frame: paintedBoxes(FRAME.map((box) => ({ ...box, colour: trim.colour }))),
-      pane: paintedBoxes(PANE.map((box) => ({ ...box, colour: glass.colour, opacity: 0.35 }))),
+      frame: paintedBoxes(FRAME.map((box) => ({ ...box, colour: "#ffffff" }))),
+      pane: paintedBoxes(PANE.map((box) => ({ ...box, colour: "#ffffff", opacity: 0.35 }))),
     };
-  }, [skin]);
+  }, []);
+  const plain = useMemo(() => doorColours(skin), [skin]);
   useEffect(
     () => () => {
       shapes.frame.dispose();
@@ -83,7 +90,7 @@ export function Leaves({
       for (const mesh of [frame.current, pane.current]) if (mesh) mesh.count = list.length * 2;
     }
     for (const [i, door] of list.entries()) {
-      const { at, heading, width, height, ahead, open } = door();
+      const { at, heading, width, height, ahead, open, colours = plain } = door();
       const now = `${open} ${at.y}`;
       if (shown.current[i] === now) continue;
       shown.current[i] = now;
@@ -93,10 +100,12 @@ export function Leaves({
         const aside = (side * 2 - 1) * (width / 4 + open * (width / 2 - 0.08));
         const { x, y, z } = place(vec(aside, 0, ahead), at, heading);
         matrix.compose(new Vector3(x, y, z), turn, new Vector3(width / 2, height, 1));
-        for (const mesh of [frame.current, pane.current]) {
+        for (const [mesh, colour] of [
+          [frame.current, colours.frame],
+          [pane.current, colours.pane],
+        ] as const) {
           mesh?.setMatrixAt(i * 2 + side, matrix);
-          // Everything that is drawn many times has a colour of its own, so all of it shares one program.
-          mesh?.setColorAt(i * 2 + side, WHITE);
+          mesh?.setColorAt(i * 2 + side, colour);
         }
       }
     }

@@ -13,6 +13,9 @@ const SPEED: Partial<Record<Does, number>> = { walk: 2.6, run: 6 };
 
 function Look({ isClose }: { isClose: boolean }) {
   const camera = useThree((state) => state.camera);
+  const view = useThree();
+  // For the scripts that take pictures.
+  useEffect(() => void Object.assign(window, { view }), [view]);
   useEffect(() => {
     camera.position.set(
       ...((isClose ? [-5.6, 1.5, 4.6] : [0, 4.4, 14]) as [number, number, number]),

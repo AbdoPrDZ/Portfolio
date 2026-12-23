@@ -20,6 +20,7 @@ export type Paving = {
 export const STREET_ROLES = [
   "tree",
   "bush",
+  "grass",
   "planter",
   "bench",
   "lamp",
@@ -46,8 +47,10 @@ export const STREET_SIZES: Record<
 > = {
   tree: { width: 5.8, depth: 5.8, height: 7.8, stops: { width: 0.6, height: 3 } },
   bush: { width: 1.7, depth: 1.7, height: 1.25, stops: { width: 0.9, height: 0.8 } },
+  /** Tall grass, which gives way to everybody. */
+  grass: { width: 1, depth: 1, height: 0.95, stops: false },
   planter: { width: 1.9, depth: 1.9, height: 0.5 },
-  bench: { width: 2.6, depth: 0.9, height: 1.1 },
+  bench: { width: 2.6, depth: 0.9, height: 1.25 },
   lamp: { width: 1.3, depth: 1.3, height: 4.8, stops: { width: 0.3, height: 4 } },
   bin: { width: 0.72, depth: 0.72, height: 1.06 },
   post: { width: 2.6, depth: 0.2, height: 2.5 },

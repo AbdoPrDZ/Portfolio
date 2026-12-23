@@ -11,11 +11,11 @@ import { Conversation } from "@/ui/dialogue/Conversation";
 import { useVoice } from "@/ui/dialogue/useVoice";
 import { CarPanel } from "@/ui/hud/CarPanel";
 import { ElevatorPanel } from "@/ui/hud/ElevatorPanel";
-import { Help } from "@/ui/hud/Help";
+import { Dock } from "@/ui/hud/Dock";
+import { FloorGuide } from "@/ui/hud/FloorGuide";
+import { Goggles } from "@/ui/hud/Goggles";
 import { MouseHint } from "@/ui/hud/MouseHint";
 import { Prompt } from "@/ui/hud/Prompt";
-import { SoundSwitch } from "@/ui/hud/SoundSwitch";
-import { TimeOfDay } from "@/ui/hud/TimeOfDay";
 import { TouchControls } from "@/ui/hud/TouchControls";
 import { ExhibitPanel } from "@/ui/panels/ExhibitPanel";
 import { createControls, type Controls } from "@/ui/input/controls";
@@ -24,6 +24,7 @@ import { Doors } from "./building/Doors";
 import { Cars } from "./car/Cars";
 import { Crowd } from "./crowd/Crowd";
 import { Traces } from "./car/Traces";
+import { Drones } from "./drone/Drones";
 import { Elevators } from "./building/Elevators";
 import { Exhibits, Grounds } from "./exhibits/Exhibits";
 import { StillParts } from "./exhibits/StillParts";
@@ -32,14 +33,17 @@ import { Ears } from "./Ears";
 import { KeepSmooth, SHARPEST } from "./KeepSmooth";
 import { LampLight, lampsOf } from "./land/LampLight";
 import { LandView } from "./land/LandView";
-import { LitWay } from "./land/LitWay";
+import { FloorWay, LitWay } from "./land/LitWay";
 import { LevelView } from "./LevelView";
 import { Visitor } from "./player/Visitor";
+import { grains } from "./materials/grains";
 import { Prepare } from "./Prepare";
 import { objectPicture, plantPicture } from "./pictures";
 import { Robots } from "./robot/Robots";
 import { Sky } from "./sky/Sky";
 import { baseSkin } from "./skins/base";
+import { finalSkin } from "./skins/final";
+import { skinOf } from "./skins";
 import { Water } from "./water/Water";
 import { useGame } from "./useGame";
 import { Warm } from "./Warm";
@@ -96,7 +100,10 @@ export default function CityCanvas({ level, extras }: CityCanvasProps) {
   );
   // They are asked for in the browser only: a server has no pictures to show.
   const pictures = useMemo(
-    () => (game ? Promise.all([objectPicture().loaded, plantPicture().loaded]) : undefined),
+    () =>
+      game
+        ? Promise.all([objectPicture().loaded, plantPicture().loaded, grains().loaded])
+        : undefined,
     [game],
   );
   const extra = game && extras?.(game);
@@ -115,7 +122,7 @@ export default function CityCanvas({ level, extras }: CityCanvasProps) {
           <LevelView level={level} />
           {level.land && (
             <group name="land">
-              <LandView places={level.land} skin={baseSkin} />
+              <LandView places={level.land} buildings={names} skin={finalSkin} />
             </group>
           )}
           <group name="closed">
@@ -126,7 +133,7 @@ export default function CityCanvas({ level, extras }: CityCanvasProps) {
                 skin={baseSkin}
               />
             ))}
-            {names.length > 0 && <Names buildings={names} skin={baseSkin} />}
+            {names.length > 0 && <Names buildings={names} skinOf={skinOf} />}
           </group>
           {game && (
             <>
@@ -140,7 +147,7 @@ export default function CityCanvas({ level, extras }: CityCanvasProps) {
               <Warm skin={baseSkin} />
               <group name="people">
                 <Suspense>
-                  <Visitor game={game} />
+                  <Visitor game={game} skin={baseSkin} />
                 </Suspense>
                 <Suspense>
                   <Robots game={game} skin={baseSkin} />
@@ -149,6 +156,7 @@ export default function CityCanvas({ level, extras }: CityCanvasProps) {
                   <Cars game={game} skin={baseSkin} />
                 </Suspense>
                 <Traces game={game} />
+                <Drones game={game} skin={baseSkin} />
                 <Crowd game={game} skin={baseSkin} />
               </group>
               {level.buildings?.map((building) => (
@@ -156,7 +164,7 @@ export default function CityCanvas({ level, extras }: CityCanvasProps) {
                   key={building.layout.building.id}
                   building={building}
                   game={game}
-                  skin={baseSkin}
+                  skin={skinOf(building.layout.building.id)}
                 />
               ))}
               {!level.buildings && <Loose game={game} />}
@@ -168,19 +176,16 @@ export default function CityCanvas({ level, extras }: CityCanvasProps) {
                 <Exhibits game={game} skin={baseSkin} />
               </group>
               {level.land && <LitWay game={game} skin={baseSkin} />}
+              <FloorWay game={game} skin={baseSkin} />
               {extra?.scene}
               <Prepare onReady={ready} needs={pictures} />
             </>
           )}
         </Canvas>
       </div>
-      <div className="pointer-events-none absolute bottom-4 left-4 flex flex-col items-start gap-2 *:pointer-events-auto">
-        <div className="flex max-w-full flex-wrap items-end gap-2">
-          {game && level.land && <TimeOfDay game={game} />}
-          <SoundSwitch />
-        </div>
-        <Help />
-      </div>
+      {game?.drones && <Goggles controls={controls} />}
+      {game && <FloorGuide game={game} />}
+      {game && <Dock game={game} hasSky={Boolean(level.land)} />}
       {game && <ElevatorPanel game={game} />}
       {game && <CarPanel game={game} controls={controls} />}
       <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-end pb-4">

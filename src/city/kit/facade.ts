@@ -1,5 +1,6 @@
 import type { Building } from "../schema.ts";
 import { HALL, hasHall } from "./core.ts";
+import { modules, terrace } from "./modules.ts";
 import { block, rect } from "./shapes.ts";
 import type { Material, Part, Rect } from "./types.ts";
 
@@ -55,7 +56,9 @@ function shades({ size }: Building, floors: number[], hall: boolean) {
 }
 
 /** What a tower wears on its roof, so it is known from far away. The elevator never goes there. */
-function crown({ size, facade }: Building, roof: number): Part[] {
+function crown(building: Building, roof: number): Part[] {
+  const { size, facade } = building;
+  if (facade.crown === "terrace") return terrace(building, roof);
   const [halfX, halfZ] = [size.width / 2, size.depth / 2];
   if (facade.crown === "ring") {
     const [x, z, low, high] = [halfX - 1.2, halfZ - 1.2, roof + 2.5, roof + 3.1];
@@ -110,6 +113,8 @@ export function facadeOf(
       ? fins(building, upper[0]! - 0.4, roof + PARAPET + 0.25, between, hall)
       : style === "shades"
         ? shades(building, upper, hall)
-        : [];
+        : style === "modules"
+          ? modules(building, levels, roof)
+          : [];
   return [...onWalls, ...crown(building, roof)];
 }

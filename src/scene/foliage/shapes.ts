@@ -241,8 +241,8 @@ type Broad = {
 };
 
 const COUNTS: Record<Version, { twigs: number; long: number; sides: number; bend?: number }> = {
-  near: { twigs: 28, long: 0.9, sides: 9, bend: 0.14 },
-  middle: { twigs: 11, long: 1.36, sides: 5 },
+  near: { twigs: 46, long: 0.66, sides: 9, bend: 0.14 },
+  middle: { twigs: 16, long: 1.12, sides: 5 },
   far: { twigs: 5, long: 1.9, sides: 3 },
   shade: { twigs: 3, long: 1.8, sides: 4 },
 };
@@ -442,6 +442,48 @@ export function roomPlant(seed: number, pot: number) {
   return builder.done();
 }
 
+/** Tall grass: blades that rise together and bow to all sides. They have no picture, only the colour of the plant. */
+function grass(seed: number, version: Version) {
+  const random = scatter(seed);
+  const builder = createBuilder();
+  const { u, v: from } = whiteCell();
+  const uv: [number, number] = [u, from];
+  const [count, wide] = { near: [34, 0.024], middle: [13, 0.06], far: [6, 0.13], shade: [6, 0.1] }[
+    version
+  ] as [number, number];
+  for (let i = 0; i < count; i++) {
+    const turn = ((i + random() * 0.8) / count) * Math.PI * 2 * 3;
+    const lean = 0.08 + random() ** 0.8 * 0.42;
+    const high = (0.62 + random() * 0.3) * (1 - lean * 0.35);
+    const out = new Vector3(Math.cos(turn), 0, Math.sin(turn));
+    const foot = out.clone().multiplyScalar(random() * 0.09);
+    const side = new Vector3(-out.z, 0, out.x)
+      .addScaledVector(out, (random() - 0.5) * 1.2)
+      .normalize();
+    const normal = out.clone().multiplyScalar(0.55).setY(0.8).normalize();
+    const steps = version === "near" ? 3 : 2;
+    const tone = 0.78 + random() * 0.22;
+    builder.net(
+      Array.from({ length: steps + 1 }, (_, k) => {
+        const part = k / steps;
+        const at = foot
+          .clone()
+          .addScaledVector(out, lean * part ** 2)
+          .setY(high * part * (1 - 0.18 * part * lean));
+        const half = (wide * (1 - part ** 2 * 0.92)) / 2;
+        const shade = tone * mix(0.32, 1, part);
+        return [-half, half].map((by) => ({
+          at: at.clone().addScaledVector(side, by),
+          normal,
+          uv,
+          shade,
+        }));
+      }),
+    );
+  }
+  return builder.done();
+}
+
 /** The pieces of the hedge around the city are about so long. */
 export const HEDGE = 6.5;
 
@@ -539,6 +581,8 @@ export const PLANTS = {
   "fir-1": (version) => firTree({ seed: 9, high: 7, clear: 0.6, wide: 3.7 }, version),
   "laurel-0": (version) => bush(2, version),
   "laurel-1": (version) => bush(5, version),
+  "grass-0": (version) => grass(12, version),
+  "grass-1": (version) => grass(29, version),
   hedge: (version) => hedge({ high: 1.6, deep: 1.7 }, version),
 } satisfies Record<string, (version: Version) => BufferGeometry>;
 export type Plant = keyof typeof PLANTS;

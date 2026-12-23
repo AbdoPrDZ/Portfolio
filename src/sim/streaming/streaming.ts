@@ -19,7 +19,13 @@ export type LoadableBuilding = {
 };
 
 /** Where the visitor is: the place, the building around it, and the elevator they stand in. */
-export type Visit = { at: Vec3; building: string | null; cabin: Elevator | null };
+export type Visit = {
+  at: Vec3;
+  building: string | null;
+  cabin: Elevator | null;
+  /** They see the city through a drone, which never comes in. */
+  flies?: boolean;
+};
 
 /** From further away nobody can read a board. */
 export const REACH = 42;
@@ -34,6 +40,8 @@ export const HEIGHT = 3.4;
 export const NEAR = 50;
 /** From this near, somebody is about to come in, and sees through the hall up to the top. */
 export const AT_DOOR = 16;
+/** A drone that is so high over the door of a building sees nothing of its rooms, in metres. */
+export const TOO_HIGH = 24;
 /** What is loaded once stays until the visitor is this much further away than it needs to be. */
 const SLACK = 14;
 /** What was left behind stays for some seconds: many people turn around once more. */
@@ -68,9 +76,10 @@ export function createStreaming({
     return Math.hypot(Math.max(0, Math.abs(x) - width / 2), Math.max(0, Math.abs(z) - depth / 2));
   };
 
-  function floorsFor({ at, building }: Visit): string[] {
+  function floorsFor({ at, building, flies }: Visit): string[] {
+    const isOver = (one: LoadableBuilding) => flies && at.y - one.ground.at.y > TOO_HIGH;
     const all = buildings
-      .map((one) => ({ ...one, far: distanceTo(one, at) }))
+      .map((one) => ({ ...one, far: isOver(one) ? Infinity : distanceTo(one, at) }))
       .sort((a, b) => a.far - b.far);
     for (const { id, far } of all) {
       if (far < NEAR) near.add(id);
@@ -79,6 +88,7 @@ export function createStreaming({
     const last = all.find(({ id }) => id === whole);
     const [next] = all;
     if (building) whole = building;
+    else if (flies) whole = null;
     else if (next && next.far < AT_DOOR && !(last && last.far < next.far + 3)) whole = next.id;
     else if (!last || last.far > AT_DOOR + SLACK) whole = null;
 

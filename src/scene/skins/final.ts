@@ -1,0 +1,106 @@
+import { baseSkin, type Skin } from "./base";
+
+/** Cognac, a warm grey and nearly black. */
+const LEATHER = ["#9a6238", "#8a857d", "#37342f"];
+
+/**
+ * The look that the city is going to have: stylized architectural realism. For now only the reference place wears it.
+ * See the art guide, `.agents/blueprints/PRS_LAND.art.md`.
+ */
+export const finalSkin: Skin = {
+  ...baseSkin,
+  isFine: true,
+  materials: {
+    ...baseSkin.materials,
+    facade: { colour: "#d9d4ca", grain: "travertine", rough: 0.12 },
+    trim: { colour: "#6a5340", grain: "metal", metal: 0.7, rough: 0.1 },
+    glass: { colour: "#9db4bd", opacity: 0.12 },
+    inner: { colour: "#f1ede5", grain: "plaster" },
+    core: { colour: "#55504a", grain: "concrete" },
+    floor: { colour: "#b9b2a6", grain: "terrazzo" },
+    ceiling: { colour: "#f1efea", grain: "paint" },
+    roof: { colour: "#8c8a85", grain: "concrete" },
+    step: { colour: "#cfc8bc", grain: "terrazzo" },
+    rail: { colour: "#a9bcc4", opacity: 0.2 },
+    metal: { colour: "#a8a7a4", grain: "metal", metal: 1 },
+    wood: { colour: "#8f6d4e", grain: "veneer" },
+    stone: { colour: "#4b4945", grain: "travertine", rough: 0.05 },
+    slats: { colour: "#a17d5a", grain: "slats" },
+    soffit: { colour: "#9c7b5b", grain: "slats", turned: true, glows: 0.3 },
+    carpet: { colour: "#8b8880", grain: "carpet" },
+    lamp: { colour: "#ffe9c8", grain: "light" },
+    signal: { colour: "#7fdcff", grain: "light" },
+  },
+  objects: {
+    ...baseSkin.objects,
+    couch: { ...baseSkin.objects.couch, covers: LEATHER },
+    armchair: { ...baseSkin.objects.armchair, covers: LEATHER },
+    rug: { ...baseSkin.objects.rug, covers: ["#6f6a62", "#a39b8d", "#58616b"] },
+  },
+  pot: { outside: "#3a3632", earth: "#3b2f25" },
+  elevator: {
+    ...baseSkin.elevator,
+    cabin: {
+      inner: { colour: "#d8d0c3" },
+      floor: { colour: "#4b4945" },
+      metal: { colour: "#b3aca1" },
+      trim: { colour: "#3a2f27" },
+    },
+    display: "#16120f",
+    digits: "#ffd9a0",
+    button: "#f0e6d6",
+    called: "#4fcdf2",
+  },
+  exhibits: {
+    ...baseSkin.exhibits,
+    board: "#fbf9f5",
+    text: "#1e1c1a",
+    quiet: "#625c55",
+    line: "#ddd6ca",
+    soft: "#f0ebe2",
+    accent: "#0b6c99",
+    accentText: "#ffffff",
+    frame: "#2c2723",
+    stage: "#cfc8bc",
+    glow: "#35c3ee",
+    off: "#a9a196",
+  },
+  projectWall: {
+    ...baseSkin.projectWall,
+    board: "#1d2023",
+    text: "#f7f3eb",
+    quiet: "#c2bcb1",
+    line: "#474b50",
+    soft: "#2c3035",
+    accent: "#6fd3f5",
+    accentText: "#11202a",
+    frame: "#2c2723",
+  },
+  land: {
+    ...baseSkin.land,
+    grass: "#7f9356",
+    sand: "#cdbd98",
+    rock: "#97928a",
+    paved: {
+      stone: "#b9b3a8",
+      light: "#cbc5ba",
+      dark: "#6b6762",
+      line: "#3d3c3b",
+      road: "#55565a",
+      mark: "#d9d6cd",
+    },
+    stone: "#c2bbae",
+    metal: "#2b2927",
+    light: "#fff0d4",
+    hedge: "#4c6a44",
+    skyline: ["#cdc8be", "#b8b8b6", "#dad5ca"],
+    plants: {
+      oak: ["#b9c798", "#d8dcc0"],
+      beech: ["#a9c08f", "#cfd9b6"],
+      fir: ["#c0d6c2", "#dfe6da"],
+      laurel: ["#a6bd97", "#cbd6bd"],
+      grass: ["#6f8450", "#b9ac74"],
+    },
+  },
+  signs: { panel: "#f6f2ea", text: "#2a231d", accent: "#2a231d", accentText: "#f6ecd9" },
+};

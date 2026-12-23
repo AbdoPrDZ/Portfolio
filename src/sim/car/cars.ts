@@ -1,4 +1,5 @@
 import type { Roads, StopId } from "../../city/kit/roads.ts";
+import type { Eyes } from "../camera/camera.ts";
 import type { Offer } from "../interaction/offers.ts";
 import { STEP } from "../loop.ts";
 import type { Noises } from "../noises.ts";
@@ -7,16 +8,30 @@ import {
   clamp,
   direction,
   groundDistance,
+  inside,
+  mix,
   mixAngle,
   mixVec,
   place,
   planHeading,
+  soft,
   toWorld,
   vec,
   type Vec3,
 } from "../space.ts";
 import type { Solid, World } from "../world.ts";
 import { createBlocks, type Flat } from "./blocks.ts";
+import {
+  BEFORE,
+  createBoarding,
+  moveDoor,
+  onSeat,
+  waysIn,
+  waysOut,
+  type Boarding,
+  type Door,
+  type Side,
+} from "./boarding.ts";
 import {
   CAR,
   carries,
@@ -44,6 +59,7 @@ export type Car = {
   body: CarBody;
   /** Where it waits for somebody. */
   home: Place;
+  doors: { left: Door; right: Door };
 };
 
 /** What a trip is doing. `lost` is a car that found no way from where it is. */
@@ -52,8 +68,12 @@ export type Trip = { stop: StopId; state: TripState; left: number };
 
 /** A visitor sees that they can get in when they are so near to its side. */
 const REACH = 1.5;
-/** Seconds to slide onto the seat, and out again. */
+/** Seconds to slide onto the seat, and out again, where walls or other cars leave no room for a door. */
 const SLIDES = 0.38;
+/** Seconds in which the view moves from the seat to the middle of the car. */
+const SETTLES = 0.5;
+/** Somebody who already wants to drive or to walk away gets in and out faster. */
+const HURRIES = 1.6;
 /** A car that stands somewhere else goes home when nobody sees it and the visitor is so far away. */
 const ALONE = { last: 95, other: 40 };
 /** The pedals and the wheel count from here on. A touch that is lighter does not end a trip. */
@@ -65,6 +85,9 @@ const SMOOTH = 6.5;
 const AHEAD = 46;
 /** What the car leaves free before somebody. */
 const POLITE = 1.1;
+
+/** The eyes of the driver, in the space of the car: behind its wheel, which is on the left. */
+const EYES = vec(0.44, 1.335, -0.15);
 
 /** What an engine hears from a car that nobody drives. */
 const STILL: Drives = { speed: 0, gas: 0, boost: false, locked: false, slides: 0 };
@@ -101,7 +124,8 @@ export function createCars(
       at: vec(),
       size: vec(CAR.side * 2, CAR.height + 0.3, CAR.front - CAR.rear),
     });
-    return { id, home, body, box };
+    const shut = (): Door => ({ before: 0, now: 0, goal: 0 });
+    return { id, home, body, box, doors: { left: shut(), right: shut() } };
   });
   type Own = (typeof all)[number];
 
@@ -118,6 +142,10 @@ export function createCars(
   /** The last one that the visitor used. It waits for them near the place where they left it. */
   let last: Own | null = null;
   let slide: { from: Place; to: Place; part: number; gets: "in" | "out" } | null = null;
+  let boards: { car: Own; way: Boarding; gets: "in" | "out" } | null = null;
+  /** The side on which the visitor sits. Who came in at the right changes the seat behind the closed door. */
+  let side: Side = 1;
+  let settled = 1;
   let wantsOut = false;
   let trip: Trip | null = null;
   let track: Track | null = null;
@@ -168,6 +196,24 @@ export function createCars(
     return null;
   }
 
+  /** The door of a side where somebody can stand before the seat, and whether there is more room beside it. */
+  function doorOf({ body }: Own, wanted: Side): { side: Side; room: boolean } | null {
+    const person = world.capsule(VISITOR.radius, VISITOR.height - 0.35);
+    const isFree = (local: Vec3) => {
+      const at = place(local, body.at, body.heading);
+      const y = land?.height(at.x, at.z) ?? body.at.y;
+      if (Math.abs(y - body.at.y) > 0.6 || (land && land.water(at.x, at.z) > 0.6)) return false;
+      if (!blocks.isFree(at.x, at.z, VISITOR.radius + 0.05)) return false;
+      return world.isFree(person, vec(at.x, y + 0.4 + (VISITOR.height - 0.35) / 2, at.z));
+    };
+    for (const one of [wanted, -wanted as Side]) {
+      if (isFree(vec(BEFORE.x * one, 0, BEFORE.z)))
+        return { side: one, room: isFree(vec(1.95 * one, 0, -0.72)) };
+    }
+    return null;
+  }
+  const doorAt = ({ doors }: Own, of: Side) => (of > 0 ? doors.left : doors.right);
+
   const isHome = ({ body, home }: Own) => groundDistance(body.at, home.at) < 0.5;
   /** Without a driver on the way: somebody would see it appear or disappear, so it waits until nobody looks. */
   function goHome(car: Own) {
@@ -191,9 +237,21 @@ export function createCars(
     wantsOut = false;
     endTrip();
     world.enable(car.box, false);
+    // What was moved is found only after a step.
+    world.step();
     const { at, heading } = player.view();
-    slide = { from: { at, heading }, to: seatOf(car), part: 0, gets: "in" };
-    noises.make("door-opens", car.body.at);
+    const { body } = car;
+    const local = inside(at, body.at, body.heading);
+    const door = doorOf(car, local.x < 0 ? -1 : 1);
+    if (!door) {
+      side = 1;
+      slide = { from: { at, heading }, to: seatOf(car), part: 0, gets: "in" };
+      noises.make("door-opens", car.body.at);
+      return;
+    }
+    side = door.side;
+    const legs = waysIn({ at: local, turn: heading - body.heading }, side, door.room);
+    boards = { car, way: createBoarding(legs, doorAt(car, side)), gets: "in" };
   }
 
   function getOut() {
@@ -201,6 +259,18 @@ export function createCars(
     stands(mine);
     // What was moved is found only after a step.
     world.step();
+    const door = doorOf(mine, 1);
+    if (door) {
+      side = door.side;
+      engine.stop();
+      noises.make("stops", mine.body.at);
+      const way = createBoarding(waysOut(side, door.room), doorAt(mine, side));
+      boards = { car: mine, way, gets: "out" };
+      mine = null;
+      wantsOut = false;
+      endTrip();
+      return;
+    }
     const at = placeBeside(mine);
     if (!at) {
       // Nowhere to stand. The car stays with the visitor, and they can drive on.
@@ -216,6 +286,45 @@ export function createCars(
     mine = null;
     wantsOut = false;
     endTrip();
+  }
+
+  /** One step on the way in or out. The places are those of the car, which may stand on a slope. */
+  function board({ car, way, gets }: NonNullable<typeof boards>, wants: boolean) {
+    const { body } = car;
+    const { at, turn, inside: carried, doing } = way.step(wants ? HURRIES : 1);
+    const there = place(vec(at.x, 0, at.z), body.at, body.heading);
+    const ground = land?.height(there.x, there.z) ?? body.at.y;
+    player.sit(
+      { at: { ...there, y: mix(ground, body.at.y + at.y, carried) }, heading: body.heading + turn },
+      doing,
+    );
+    if (gets === "out") {
+      if (!way.isOver && !(way.isOut && wants)) return;
+      boards = null;
+      player.stand();
+    } else if (way.isOver) {
+      boards = null;
+      settled = 0;
+      engine.start();
+      noises.make("starts", body.at);
+    }
+  }
+
+  /** The doors of all cars. One that somebody left open closes when they are out of its way. */
+  function swing(car: Own) {
+    for (const [door, of] of [
+      [car.doors.left, 1],
+      [car.doors.right, -1],
+    ] as const) {
+      if (door.goal && boards?.car !== car) {
+        const hinge = place(vec(0.99 * of, 0, 0.85), car.body.at, car.body.heading);
+        if (car === mine || groundDistance(hinge, player.view().at) > 1.85) door.goal = 0;
+      }
+      if (door.now === door.goal) continue;
+      if (door.now === 0) noises.make("door-opens", car.body.at);
+      moveDoor(door);
+      if (door.now === 0) noises.make("door-shuts", car.body.at);
+    }
   }
 
   /** Metres that are free before the car on its way: people, and cars that somebody left there. */
@@ -309,7 +418,37 @@ export function createCars(
     },
     /** The visitor sits in a car, or gets in or out: they do not walk. */
     get holds() {
-      return mine !== null || slide !== null;
+      return mine !== null || slide !== null || boards !== null;
+    },
+    /** They get in or out right now. */
+    get boards() {
+      return boards !== null;
+    },
+    /** Where the figure of the driver sits, in the world, and whether an open door shows it. */
+    driver(between: number): (Place & { isSeen: boolean }) | null {
+      if (!mine) return null;
+      const { at, heading } = mine.body.view(between);
+      const { left, right } = mine.doors;
+      return {
+        at: place(onSeat(side), at, heading),
+        heading,
+        isSeen: Math.max(left.now, right.now) > 0.03,
+      };
+    },
+    /** The eyes of the driver, who always sits behind the wheel, and how much the nose of the car looks up. */
+    eyes(between: number): Eyes | null {
+      if (!mine || boards) return null;
+      const { at, heading, pitch, roll } = mine.body.view(between);
+      const [x, y] = [
+        EYES.x * Math.cos(roll) + EYES.y * Math.sin(roll),
+        EYES.y * Math.cos(roll) - EYES.x * Math.sin(roll),
+      ];
+      const seat = vec(
+        x,
+        y * Math.cos(pitch) + EYES.z * Math.sin(pitch),
+        EYES.z * Math.cos(pitch) - y * Math.sin(pitch),
+      );
+      return { at: place(seat, at, heading), heading, pitch };
     },
     get trip() {
       return trip;
@@ -335,7 +474,7 @@ export function createCars(
     },
 
     offers(): Offer[] {
-      if (slide) return [];
+      if (slide || boards) return [];
       const { at } = player.view();
       if (mine)
         return [
@@ -378,17 +517,29 @@ export function createCars(
       if (mine) stands(mine);
       mine = null;
       slide = null;
+      boards = null;
+      for (const { doors } of all)
+        for (const door of [doors.left, doors.right]) door.goal = door.now = door.before = 0;
       wantsOut = false;
       engine.cut();
       endTrip();
     },
 
     begin() {
-      for (const { body } of all) body.begin();
+      for (const { body, doors } of all) {
+        body.begin();
+        doors.left.before = doors.left.now;
+        doors.right.before = doors.right.now;
+      }
     },
 
     /** One step. `people` are those who could be in the way. */
     step({ move, run, brake, horn }: Intent, people: Thing[]) {
+      for (const car of all) swing(car);
+      if (boards) {
+        board(boards, Math.hypot(move.x, move.y) > TOUCH);
+        return engine.step(STILL);
+      }
       if (slide) {
         slide.part = Math.min(1, slide.part + STEP / SLIDES);
         const part = slide.part * slide.part * (3 - 2 * slide.part);
@@ -396,7 +547,7 @@ export function createCars(
         const to = gets === "in" && mine ? seatOf(mine) : slide.to;
         player.sit(
           { at: mixVec(from.at, to.at, part), heading: mixAngle(from.heading, to.heading, part) },
-          gets === "in",
+          gets === "in" ? "drive" : null,
         );
         if (slide.part < 1) return engine.step(STILL);
         slide = null;
@@ -433,7 +584,11 @@ export function createCars(
       else if (trip) car.body.drive({ ...NO_PEDALS, brake: true }, others(car));
       else car.body.drive(pedals, others(car));
       if (!mine) return;
-      player.sit(seatOf(mine), true);
+      settled = Math.min(1, settled + STEP / SETTLES);
+      if (settled === 1 && mine.doors.right.now === 0) side = 1;
+      const [seat, middle] = [onSeat(side), seatOf(mine)];
+      const own = place(vec(seat.x, 0, seat.z), mine.body.at, mine.body.heading);
+      player.sit({ ...middle, at: mixVec(own, middle.at, soft(settled)) }, "drive");
       const { speed, bump, boost, isLocked, marks, isPaved: onRoad } = car.body;
       engine.step({
         speed,

@@ -2,10 +2,14 @@ import { plaza } from "@/city/data/plaza";
 import { land } from "@/city/data/land";
 import type { Sound } from "@/lib/audio/bank";
 import type { Game } from "@/sim/game";
-import type { Citizen } from "@/sim/crowd/citizen";
+import type { Citizen, Doing } from "@/sim/crowd/citizen";
 import type { ElevatorState } from "@/sim/elevator/elevator";
 import type { Noise } from "@/sim/noises";
-import { clamp, mix, place, toWorld, vec, type Vec3 } from "@/sim/space";
+import type { Motion } from "@/sim/player/player";
+import { PEOPLE } from "@/sim/people";
+import type { Guide } from "@/sim/robot/guide";
+import { clamp, mix, place, toWorld, turnBetween, vec, type Vec3 } from "@/sim/space";
+import { createJoints, type MoveId, type Mover } from "./joints";
 import { createVoice, distance, listenerOf, near, side, type Listener, type Voice } from "./place";
 import { Player, toBuffer } from "./player";
 
@@ -25,6 +29,11 @@ const MIX = {
   motor: 0.13,
   step: 0.3,
   others: 0.13,
+  /** The motors in the joints: of the visitor, of the people and of the guides. */
+  own: 0.065,
+  joints: 0.06,
+  guide: 0.09,
+  turn: 0.022,
   water: 0.4,
   splash: 0.6,
   slides: 0.16,
@@ -48,6 +57,26 @@ const VOICES = { most: 4, reach: 17, all: 5 };
 const SLOW = 0.2;
 /** Metres between two steps of an inhabitant of usual size. */
 const PACE = 0.72;
+/** The same for a guide, whose legs are longer. */
+const STRIDE = 0.75 * PEOPLE;
+/** What is heard of the joints when somebody begins something: the move, after how many seconds, and how fast. */
+const BEGINS: Partial<Record<Motion | Doing, readonly (readonly [MoveId, number, number])[]>> = {
+  jump: [["push", 0, 1]],
+  sitDown: [["lower", 0.05, 1]],
+  getUp: [["raise", 0, 1]],
+  getIn: [["lower", 0, 1.35]],
+  getOut: [["raise", 0, 1.35]],
+  interact: [
+    ["arm", 0, 1],
+    ["arm", 0.5, 0.85],
+  ],
+  // To the goggles, up to the eyes, and to the remote.
+  fly: [
+    ["arm", 0, 1],
+    ["arm", 0.34, 1.1],
+    ["arm", 0.86, 0.95],
+  ],
+};
 
 type Ground = "stone" | "floor" | "grass" | "water";
 
@@ -78,6 +107,7 @@ export function createCityNoises(ctx: BaseAudioContext, out: AudioNode, sounds: 
   soft.connect(out);
 
   const player = new Player(ctx, here);
+  const joints = createJoints(ctx, player, here);
   const voice = (id: string, to: AudioNode, slow = 0.5) =>
     createVoice(ctx, player, to, buffer(id), { soft: slow });
   const around = {
@@ -96,13 +126,15 @@ export function createCityNoises(ctx: BaseAudioContext, out: AudioNode, sounds: 
   };
 
   const speaking = new Map<Citizen, Voice>();
-  const walked = new WeakMap<Citizen, { at: Vec3; metres: number }>();
+  const walked = new WeakMap<Citizen | Guide, { at: Vec3; metres: number; doing: Doing }>();
   const lifts = new Map<string, ElevatorState>();
   const doors = new Map<string, number>();
   let sinceSlow = SLOW;
   let turn = 0;
   let sinceStroke = 1;
   let wasDeep = 0;
+  /** What the visitor did, and where they and the camera looked. */
+  const was = { motion: "idle" as Motion, heading: 0, view: 0 };
   let last = 0;
 
   /** Never the same step twice, and never quite the same way. */
@@ -210,17 +242,72 @@ export function createCityNoises(ctx: BaseAudioContext, out: AudioNode, sounds: 
     }
     for (const { citizen, spot, far } of all) {
       if (far > 13) continue;
-      const before = walked.get(citizen);
-      if (!before) {
-        walked.set(citizen, { at: spot, metres: 0 });
-        continue;
-      }
-      before.metres += Math.hypot(spot.x - before.at.x, spot.z - before.at.z);
-      before.at = spot;
-      if (before.metres < PACE * citizen.look.size) continue;
-      before.metres = 0;
-      step(groundAt(game, spot), MIX.others * near(far, HALF.step), side(ears, spot), at);
+      const { size, pace } = citizen.look;
+      // A small one has quicker joints than a large one.
+      const mover = {
+        loud: MIX.joints * near(far, HALF.step),
+        side: side(ears, spot),
+        tone: 1.12 - (size - 0.93) * 1.3,
+      };
+      if (walks(citizen, spot, citizen.doing, PACE * size, mover, at))
+        steps(game, spot, MIX.others * near(far, HALF.step), mover, pace, at);
     }
+    for (const guide of game.guides) {
+      const { at: spot } = guide.view();
+      const far = distance(spot, ears.at);
+      if (far > 13) continue;
+      const mover = { loud: MIX.guide * near(far, HALF.step), side: side(ears, spot), tone: 0.82 };
+      if (walks(guide, spot, "walk", STRIDE, mover, at))
+        steps(game, spot, MIX.others * near(far, HALF.step), mover, guide.body.speed, at);
+    }
+  }
+
+  /** Whether somebody made a step since the last picture. What else their joints do is heard at once. */
+  function walks(
+    who: Citizen | Guide,
+    spot: Vec3,
+    doing: Doing,
+    pace: number,
+    mover: Mover,
+    at: number,
+  ) {
+    const before = walked.get(who);
+    if (!before) {
+      walked.set(who, { at: spot, metres: 0, doing });
+      return false;
+    }
+    const metres = Math.hypot(spot.x - before.at.x, spot.z - before.at.z);
+    if (doing !== before.doing) begins(doing, mover, at);
+    before.doing = doing;
+    before.at = spot;
+    // Who was put somewhere else did not walk there.
+    before.metres += metres < 1 ? metres : 0;
+    if (before.metres < pace) return false;
+    before.metres = 0;
+    return true;
+  }
+  function steps(game: Game, spot: Vec3, loud: number, mover: Mover, speed: number, at: number) {
+    const ground = groundAt(game, spot);
+    step(ground, loud, mover.side, at);
+    joints.step(mover, speed, at, ground === "water" || ground === "grass");
+  }
+  function begins(what: Motion | Doing, mover: Mover, at: number) {
+    for (const [id, after, faster] of BEGINS[what] ?? [])
+      joints.does(id, mover, at + after, faster);
+  }
+
+  /** The joints of the visitor. Their steps are in `play`. */
+  function visitor({ player: own, camera }: Game, seconds: number, at: number) {
+    const { motion } = own;
+    const { heading } = own.view();
+    if (motion !== was.motion) begins(motion, { loud: MIX.own, side: 0 }, at);
+    const turned = Math.abs(turnBetween(was.heading, heading));
+    const looked = Math.abs(turnBetween(was.view, camera.heading));
+    const isStill = motion === "idle" || motion === "sit";
+    // While they walk, the legs are louder.
+    const speed = seconds > 0 && isStill ? (turned + looked * 0.6) / seconds : 0;
+    joints.turns(MIX.turn, Math.min(speed, 6), at);
+    Object.assign(was, { motion, heading, view: camera.heading });
   }
 
   function machines(game: Game, ears: Listener, at: number) {
@@ -290,16 +377,21 @@ export function createCityNoises(ctx: BaseAudioContext, out: AudioNode, sounds: 
       people(game, ears, at);
       machines(game, ears, at);
       swimming(game, seconds, at);
+      visitor(game, seconds, at);
     },
     /** A step of the visitor. A landing is a strong one. */
     play({ strength, at: spot }: Noise, game: Game, at: number) {
       const ground = groundAt(game, spot);
       const loud = ground === "water" ? MIX.water : MIX.step * (ground === "grass" ? 0.7 : 1);
-      step(ground, loud * strength, turn % 2 ? -0.06 : 0.06, at);
+      const foot = turn % 2 ? -0.06 : 0.06;
+      step(ground, loud * strength, foot, at);
+      const mover = { loud: MIX.own, side: foot };
+      if (game.player.motion === "land") joints.land(mover, 1, at);
+      else joints.step(mover, game.player.speed, at, ground === "water" || ground === "grass");
     },
     dispose() {
       const now = ctx.currentTime;
-      for (const one of [...Object.values(around), ...speaking.values()]) one.end(now);
+      for (const one of [...Object.values(around), ...speaking.values(), joints]) one.end(now);
     },
   };
 }

@@ -4,10 +4,11 @@ import type { Cars } from "../car/cars.ts";
 import type { Thing } from "../car/way.ts";
 import type { PlacedBuilding } from "../levels/level.ts";
 import { add, direction, groundDistance, inside, place, type Vec3 } from "../space.ts";
+import { CHAIR_REACH, type Chair } from "../player/rest.ts";
 import type { Where } from "../where.ts";
 import type { Land } from "../world.ts";
 import type { Area, Seat, Stand } from "./area.ts";
-import { createCitizen, startTalk, type Citizen, type Danger } from "./citizen.ts";
+import { createCitizen, startTalk, type Citizen, type Danger, type Taken } from "./citizen.ts";
 import { roomsOf } from "./rooms.ts";
 import { createWalks, type Streets } from "./walks.ts";
 
@@ -44,7 +45,7 @@ type House = {
   building: PlacedBuilding;
   area: Area;
   stands: Stand[];
-  taken: Map<Seat, Citizen>;
+  taken: Taken;
   people: Citizen[];
 };
 
@@ -69,7 +70,7 @@ export function createCrowd({
   let parked: readonly Flat[] = [];
   const walks = streets && blocks && createWalks(streets, blocks, land, () => parked);
   const outside: Citizen[] = [];
-  const taken = new Map<Seat, Citizen>();
+  const taken: Taken = new Map();
   const houses = new Map<string, House>();
   let house: House | null = null;
   let last: Vec3 | null = null;
@@ -77,7 +78,7 @@ export function createCrowd({
   let ids = 0;
   let calm = false;
 
-  function create(area: Area, seats: Map<Seat, Citizen>, start: Stand | Seat) {
+  function create(area: Area, seats: Taken, start: Stand | Seat) {
     const size = 0.93 + random() * 0.12;
     const id = ids++;
     return createCitizen({
@@ -141,7 +142,7 @@ export function createCrowd({
         else one.leave();
       } else if (one.isGone) remove(outside, one);
     }
-    for (let i = 0; i < (isFirst ? 160 : 5) && outside.length < PEOPLE; i++) {
+    for (let i = 0; i < (isFirst ? 280 : 5) && outside.length < PEOPLE; i++) {
       const far = NEAR.least + Math.sqrt(random()) * (NEAR.most - NEAR.least);
       const at = walks.around(visitor, random() * Math.PI * 2, far);
       if (!at) continue;
@@ -277,6 +278,33 @@ export function createCrowd({
         .map(({ body }) =>
           place(body.at, house!.building.ground.at, house!.building.ground.heading),
         );
+    },
+
+    /** The nearest seat before which the visitor stands, if nobody has it. */
+    chair(visitor: Vec3): Chair | null {
+      const known = [
+        house && { ...house, ground: house.building.ground },
+        walks && { area: walks.area, taken, ground: { at: { x: 0, y: 0, z: 0 }, heading: 0 } },
+      ];
+      let [found, least]: [Chair | null, number] = [null, CHAIR_REACH];
+      for (const { area, taken, ground } of known.filter((one) => one !== null)) {
+        const own = inside(visitor, ground.at, ground.heading);
+        for (const seat of area.seats) {
+          const far = groundDistance(seat.front, own);
+          if (far >= least || Math.abs(seat.front.y - own.y) > 0.8 || taken.has(seat)) continue;
+          least = far;
+          found = {
+            at: place(seat.at, ground.at, ground.heading),
+            front: place(seat.front, ground.at, ground.heading),
+            heading: seat.heading + ground.heading,
+            take: () => taken.set(seat, null),
+            leave: () => {
+              if (taken.get(seat) === null) taken.delete(seat);
+            },
+          };
+        }
+      }
+      return found;
     },
 
     begin() {

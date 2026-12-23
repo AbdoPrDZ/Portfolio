@@ -11,23 +11,24 @@ export const assets: Asset[] = [
     changes: "None. Fetched from Google Fonts by each build and served by the site.",
   },
   {
-    name: "The visitor and their movements",
+    name: "The movements of the visitor",
     file: "assets/models/visitor.glb",
     source: "https://opengameart.org/content/universal-animation-library",
     author: "Quaternius",
     licence: "CC0 1.0",
     date: "2026-12-22",
-    changes: "The figure with 11 of the movements, and stored in a smaller form.",
+    changes:
+      "Only the skeleton and 16 of the movements, stored in a smaller form. How they stand, sit, get into a car and swim is changed by us. The body is our own.",
   },
   {
-    name: "The inhabitants and their movements",
+    name: "The movements of the inhabitants",
     file: "assets/models/people.bin",
     source: "https://opengameart.org/content/universal-animation-library",
     author: "Quaternius",
     licence: "CC0 1.0",
     date: "2026-12-22",
     changes:
-      "The figure with 9 of the movements, a quarter of its triangles and other colours. The visor, the ears and the lights are our own, and they sit as high as our benches are.",
+      "Only the skeleton and 9 of the movements. How they stand and sit is changed by us. Their two bodies are our own.",
   },
   {
     name: "The robots of the buildings",
@@ -37,7 +38,7 @@ export const assets: Asset[] = [
     licence: "CC0 1.0",
     date: "2026-12-22",
     changes:
-      "The figure with 5 of the movements, and other colours. Pointing and talking are our own.",
+      "Only its skeleton and 5 of its movements. The body that people see is our own, and so are pointing and talking.",
   },
   {
     name: "Sofas, armchairs, tables and benches",
@@ -60,6 +61,16 @@ export const assets: Asset[] = [
       "The materials of the three models, with Carpet016 and Concrete034 of ambientCG, in one small picture.",
   },
   {
+    name: "Plaster, concrete, stone, wood, metal, carpet and grass",
+    file: "assets/textures/materials.webp",
+    source: "https://ambientcg.com",
+    author: "Lennart Demes, ambientCG",
+    licence: "CC0 1.0",
+    date: "2026-12-23",
+    changes:
+      "The grain of ten photos (Plaster001, Concrete034, Travertine009, PavingStones151, Asphalt031, Wood097, WoodFloor051, Metal049A, Carpet016 and Grass001) in one picture, without their colours. The slabs, the terrazzo and the slats are drawn by our own program.",
+  },
+  {
     name: "Leaves and bark",
     file: "assets/textures/plants.webp",
     source: "https://ambientcg.com/list?type=atlas",
@@ -79,7 +90,7 @@ export const assets: Asset[] = [
     terms: "https://creativecommons.org/licenses/by/4.0/",
     date: "2026-12-23",
     changes:
-      "The names, the logos and unseen parts are taken out, and about a hundredth of the triangles is left. The colours, the paint, the tyres, the wider wheel arches, the grilles and the light are our own. No car maker has a part in this city.",
+      "The names, the logos and unseen parts are taken out, and about a hundredth of the triangles is left. The colours, the paint, the tyres, the wider wheel arches, the grilles, the light, the cabin with its steering wheel and the doors that open are our own. No car maker has a part in this city.",
   },
   {
     name: "The sounds of the cars",

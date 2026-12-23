@@ -27,8 +27,9 @@ import type { Game } from "@/sim/game";
 import type { Rgb } from "@/sim/sky/air";
 import { PICTURE, skyOf, type Sky as SkyState } from "@/sim/sky/sky";
 import type { Sun } from "@/sim/sky/sun";
-import { ease, mix, type Vec3 } from "@/sim/space";
+import { clamp, ease, inside, mix, type Vec3 } from "@/sim/space";
 import { LAMP_REACH } from "@/scene/land/LampLight";
+import { lightAt } from "@/scene/materials/room-light";
 import { isCalm } from "@/scene/motion";
 import type { Skin } from "@/scene/skins/base";
 import { ORDER } from "@/scene/surfaces";
@@ -362,18 +363,36 @@ function createDaylight(game: Game, skin: Skin, lamps: Vec3[]) {
   /** How much light of the street lamps falls on the visitor, from 0 to 1. */
   function underLamp(night: number) {
     if (night === 0 || game.where) return 0;
-    const { at } = game.player.view();
+    const { at } = game.eye();
+    // High over the street a drone gets nothing of it.
+    const high = game.drones?.flies ? at.y - game.drones.air.floor(at.x, at.z) : 0;
     let light = 0;
     for (const lamp of lamps) {
       const away = Math.hypot(lamp.x - at.x, lamp.z - at.z);
       light = Math.max(light, (1 - away / LAMP_REACH) ** 1.3 || 0);
     }
-    return light * night;
+    return light * night * clamp(1 - (high - 4) / 8, 0, 1);
+  }
+
+  /** The light in the room where the visitor is. In a fine building it is another one at each place. */
+  function roomsHere(): Skin["lamps"] {
+    const { lamps } = skin;
+    if (!air.rooms || game.where?.building.layout !== air.rooms.layout) return lamps;
+    const { layout, ground, light } = air.rooms;
+    const here = lightAt(light, layout, inside(game.player.view().at, ground.at, ground.heading));
+    const { x, y, z } = uniforms.uAbove.value;
+    const part = (even: Rgb, day: number): Rgb => {
+      const sky = [x, y, z];
+      return even.map(
+        (value, c) => value * (0.3 + 0.95 * here.lamps) + sky[c]! * here.day * day,
+      ) as Rgb;
+    };
+    return { above: part(lamps.above, 0.9), below: part(lamps.below, 0.4) };
   }
 
   /** The light of the place where the visitor is. All other places say how much theirs is different. */
   function share({ above, below, night }: SkyState, { around }: Lights) {
-    const { lamps: rooms } = skin;
+    const rooms = roomsHere();
     const lamp = underLamp(night);
     const { r, g, b } = uniforms.uLamp.value;
     const own: Rgb = [r * lamp, g * lamp, b * lamp];
@@ -385,13 +404,16 @@ function createDaylight(game: Game, skin: Skin, lamps: Vec3[]) {
     const less = (to: Vector3, a: Rgb, b: Rgb) => to.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     less(uniforms.uOutAbove.value, above, up);
     less(uniforms.uOutBelow.value, below, down);
-    less(uniforms.uInAbove.value, rooms.above, up);
-    less(uniforms.uInBelow.value, rooms.below, down);
+    less(uniforms.uInAbove.value, skin.lamps.above, up);
+    less(uniforms.uInBelow.value, skin.lamps.below, down);
+    uniforms.uLamps.value.set(...skin.lamps.above);
   }
 
   /** The fine shadows go with the visitor, in whole points of their picture: otherwise their edges would crawl. */
   function follow({ light: { direction } }: SkyState, { sun: { target, position } }: Lights) {
-    const { at } = game.player.view(game.between);
+    const { at: eye } = game.eye(game.between);
+    // What moves and throws a shadow is on the ground, also when the visitor looks down on it.
+    const at = game.drones?.flies ? { ...eye, y: game.drones.air.floor(eye.x, eye.z) } : eye;
     if (middle.distanceTo(at) < NEAR.step) return;
     middle.copy(at);
     near.forget();

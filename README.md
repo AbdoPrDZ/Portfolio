@@ -21,14 +21,15 @@ in the [changelog](CHANGELOG.md).
 - **7 buildings are open**: the Welcome Pavilion, Enterprise Systems (4) and Robotics & Embedded (2).
 - The other 17 are closed. They open district by district: Artificial Intelligence, Software Engineering, Career & Knowledge,
   Infrastructure.
-- The look is a first one. Art direction, music and the work for phones come later.
+- The ERP & Odoo Tower and its square show the look that the city is going to have. The other buildings follow when it is
+  approved. Music and the work for phones come later.
 
 ## What is inside
 
-- Stairs and elevators in every building, and exhibits that can be used, such as a test track for a self-driving model car.
+- Stairs and elevators in every building, a guide that lights the way to any room and calls the elevator, and exhibits that can be used, such as a test track for a self-driving model car.
 - A robot in each building, with subtitles, a voice and a menu. It says written lines only, never live AI.
 - The sun stands where it is at the visitor's local time. Every hour of the day can be chosen.
-- Hills, a fountain, a lake with a waterfall, cars to drive, and robots who live in the city.
+- Hills, a fountain, a lake with a waterfall, cars to drive, drones to fly, and robots who live in the city.
 - Real sounds, only after the visitor's first action.
 - Everything works with the keyboard alone, with sound off and with reduced motion.
 - No tracking, no account, no camera, no microphone, and no server that stores anything about visitors.
@@ -70,18 +71,22 @@ through Nginx instead of exposing that port publicly.
 
 ## Move around
 
-| Key               | On foot                                               | In a car                     |
-| ----------------- | ----------------------------------------------------- | ---------------------------- |
-| W A S D or arrows | Walk                                                  | Drive and steer              |
-| Shift             | Run                                                   | Boost                        |
-| Space             | Jump                                                  | Brake, and drift in a bend   |
-| E                 | Use what is in front of you                           | Get out                      |
-| T                 | Talk to the robot                                     |                              |
-| 1 to 8            |                                                       | The car takes you to a place |
-| H                 |                                                       | Horn                         |
-| Mouse, or J and L | Look around. Click once to begin, Esc frees the mouse | The same                     |
-| N                 | Change the time of day                                |                              |
-| M                 | Sound on or off                                       | The same                     |
+| Key               | On foot                                               | In a car                     | With a drone               |
+| ----------------- | ----------------------------------------------------- | ---------------------------- | -------------------------- |
+| W A S D or arrows | Walk                                                  | Drive and steer              | Fly                        |
+| Shift             | Run                                                   | Boost                        | Faster                     |
+| Space             | Jump                                                  | Brake, and drift in a bend   | Up                         |
+| C                 |                                                       |                              | Down                       |
+| E                 | Use what is in front of you                           | Get out                      | Take the goggles off       |
+| T                 | Talk to the robot                                     |                              |                            |
+| 1 to 8            |                                                       | The car takes you to a place |                            |
+| H                 |                                                       | Horn                         |                            |
+| Mouse, or J and L | Look around. Click once to begin, Esc frees the mouse | The same                     | Turn, and look up and down |
+| V                 | See through your own eyes, or from behind             | From the driver's seat       | From behind the drone      |
+| F                 | In a building: choose a floor or a room               |                              |                            |
+| N                 | Change the time of day                                |                              |                            |
+| M                 | Sound on or off                                       | The same                     | The same                   |
+| ?                 | Show or hide this list                                | The same                     | The same                   |
 
 On a touch screen there are a stick and buttons.
 

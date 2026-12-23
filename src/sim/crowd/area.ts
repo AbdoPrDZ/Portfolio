@@ -33,9 +33,9 @@ export type Area = {
 
 /** Where people sit on each thing: across, from its middle to the front, and how high above the usual seat. */
 const SEATS: Record<string, { across: number[]; out: number; up: number }> = {
-  couch: { across: [-0.62, 0.62], out: 0.6, up: 0.08 },
-  armchair: { across: [0], out: 0.6, up: 0.08 },
-  bench: { across: [-0.58, 0.58], out: 0.42, up: 0 },
+  couch: { across: [-0.62, 0.62], out: 0.66, up: 0 },
+  armchair: { across: [0], out: 0.66, up: 0 },
+  bench: { across: [-0.58, 0.58], out: 0.41, up: -0.03 },
 };
 /** Before they sit down they stand so far before it. */
 const BEFORE = 0.3;

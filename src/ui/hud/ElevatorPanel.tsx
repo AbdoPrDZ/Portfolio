@@ -34,6 +34,11 @@ export function ElevatorPanel({ game }: { game: Game }) {
 
   if (!cabin) return null;
   const { floors, level, going, state } = cabin;
+  /** What is on a floor, where its name does not say it. */
+  const roomsOn = (of: number) => {
+    const rooms = game.where?.building.layout.rooms.filter((room) => room.level === of) ?? [];
+    return rooms.length > 1 ? rooms.map(({ name }) => name).join(" · ") : null;
+  };
   return (
     <section
       data-overlay
@@ -60,7 +65,17 @@ export function ElevatorPanel({ game }: { game: Game }) {
                 <span className="grid size-8 shrink-0 place-items-center rounded-full border border-white/40 font-semibold">
                   {floor.level}
                 </span>
-                {floor.title}
+                <span>
+                  {floor.title}
+                  {roomsOn(floor.level) && (
+                    <span
+                      className={`block text-xs ${isNext ? "text-white/85" : "text-mist"}`}
+                      aria-hidden
+                    >
+                      {roomsOn(floor.level)}
+                    </span>
+                  )}
+                </span>
               </button>
             </li>
           );

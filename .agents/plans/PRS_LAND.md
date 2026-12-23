@@ -421,18 +421,18 @@ Done when: a visitor can reach any project in under a minute, and Stage 1 is com
 
 ## Phase 18: Art direction
 
-Needs: 9. Can be prepared earlier; decided before 19.
+Needs: 9. Comes before 13 since decision 30.
 
-Files: `.agents/blueprints/PRS_LAND.art.md`, `docs/art/`.
+Files: `.agents/blueprints/PRS_LAND.art.md`.
 
-- 18.1 Collect references with the owner: architecture, light, robots, games they find beautiful.
-- 18.2 Make three different looks for the plaza and one reception, rendered from the real scene, by day and by night.
-- 18.3 The owner chooses one, or combines them.
+- 18.1 Look at everything that exists, from fixed places and at several hours, and write down what is strong and what is weak.
+- 18.2 Take over the direction that the owner gave (decision 31), instead of three looks to choose from.
+- 18.3 Show the direction in the running city, in the finished place of phase 19, not as separate pictures.
 - 18.4 Write the art guide: shapes, materials, colours, light, signs, district styles, what to avoid.
 - 18.5 Design the robot and the visitor as drawings before any model is made; the owner chooses.
 - 18.6 Set a budget per object, and rules for asset licences and file sizes.
 
-Tests: the three looks run in the browser within budget, not only as pictures.
+Tests: the look runs in the browser within budget, not only as pictures.
 
 Done when: the owner has approved the art guide, and it is recorded as a user decision in the blueprint.
 
@@ -440,9 +440,20 @@ Done when: the owner has approved the art guide, and it is recorded as a user de
 
 Needs: 18.
 
-Files: `src/scene/skins/final.ts`, `src/scene/effects/`, `public/assets/`.
+Files: `src/scene/skins/final.ts`, `src/scene/materials/`, `src/city/kit/` (`modules`, `portal`, `fittings`, `garden`, `walls`),
+`src/ui/hud/`, `src/sim/nav/finder.ts`, `public/assets/`.
 
-- 19.1 Bring the plaza and the ERP & Odoo Tower reception to final quality: materials, light, furniture, planting, Ledger.
+- 19.1 Bring one place to final quality: the square of Enterprise Systems, and the ERP & Odoo Tower with its form, its entrance
+  and all of its rooms.
+- 19.1a A way to every floor and room: a list, lights on the floor, and an elevator that goes there by itself.
+- 19.1b One project exhibition (J-ERP): introduction, stack, architecture, pictures, links to GitHub and a demo.
+- 19.1c A small interface that shows only what is needed.
+- 19.1d People, seats, car doors, lights and the view through the own eyes, as the owner asked while looking at it.
+- 19.1e Drones over the city, and one to fly with goggles and a remote (decision 36): `src/sim/drone/`, `src/scene/drone/`.
+- 19.1f A new body for the guides (decision 37): `src/scene/robot/body.ts`.
+- 19.1g Two bodies for the visitor and the inhabitants (decision 38): `src/scene/people/person.ts`.
+- 19.1h Better movements of the visitor (decision 39): `src/scene/player/manner.ts`, `scripts/lib/stand.ts`.
+- 19.1i Sounds of moving robots (decision 40): `src/sound/joints.ts`.
 - 19.2 Asset pipeline: compressed models and textures, several detail levels, a licence record for each file.
 - 19.3 Quality levels that adapt to the computer.
 - 19.4 Compare with the approved look, side by side.

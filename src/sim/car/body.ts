@@ -15,7 +15,7 @@ import type { Land } from "../world.ts";
 import type { Blocks, Flat } from "./blocks.ts";
 import { createBoost } from "./boost.ts";
 
-/** The model is this much larger than its file, so it looks right beside somebody of 1.83 m. */
+/** The model is this much larger than its file, so it looks right beside the people here. */
 export const CAR_SCALE = 1.1;
 
 /** The car, in metres from its zero point, which lies on the ground between its axles. */
@@ -28,6 +28,8 @@ export const CAR = {
   /** Where its axles are, and the wheels on them. */
   axles: { front: 1.6225, rear: -1.6225 },
   wheels: { side: 0.9185, radius: 0.397 },
+  /** The middle of its headlights: to a side, up, and to the front. */
+  lamps: { side: 0.7, up: 0.8, front: 2.47 },
   /** Where somebody sits. Its windows are dark, so nobody sees them. */
   seat: vec(0, 0, 0),
 };

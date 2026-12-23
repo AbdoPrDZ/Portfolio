@@ -98,6 +98,15 @@ function createSurface() {
           } else if (vTone > 1.5) {
             diffuseColor.rgb = uJoints;
           } else if (vTone > 0.5) diffuseColor.rgb = vSecond;`,
+        )
+        // The mechanics are dark metal, and the armour is polished.
+        .replace(
+          "#include <roughnessmap_fragment>",
+          "float roughnessFactor = vTone > 1.5 ? 0.34 : 0.26;",
+        )
+        .replace(
+          "#include <metalnessmap_fragment>",
+          "float metalnessFactor = vTone > 1.5 && vTone < 2.5 ? 0.55 : 0.0;",
         );
       Object.assign(shader.uniforms, looks);
     },
