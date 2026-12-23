@@ -1,0 +1,9 @@
+services:
+  portfolio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: abdopr-portfolio:0.1.0
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped

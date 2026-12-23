@@ -5,6 +5,10 @@ and the numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0 
 
 ## [Unreleased]
 
+### Changed
+
+- Replaced the browser icon with the supplied monogram.
+
 ## [0.1.0] - 2026-12-23
 
 The first version. It is complete enough to walk through. The site is not online yet.

@@ -14,8 +14,8 @@ floor and explains the projects. Who prefers normal pages finds the same content
 
 ## State
 
-Version 0.1.0, the first one. The site is not online yet, but it runs on your own computer. What changed is in the
-[changelog](CHANGELOG.md).
+Version 0.1.0, the first one. Visit the [live site](https://abdopr.duckdns.org), or run it on your own computer. What changed is
+in the [changelog](CHANGELOG.md).
 
 - The whole city can be walked and driven. All 24 buildings stand.
 - **7 buildings are open**: the Welcome Pavilion, Enterprise Systems (4) and Robotics & Embedded (2).
@@ -50,6 +50,23 @@ Then open <http://localhost:3000>. For the fast version, as visitors will get it
 npm run build
 npm start
 ```
+
+### Run it with Docker
+
+Needs Docker Engine with Docker Compose.
+
+```bash
+docker compose up --build -d
+```
+
+Open <http://localhost:3000>. Stop the app with:
+
+```bash
+docker compose down
+```
+
+On the VPS, use the [live site](https://abdopr.duckdns.org). Compose binds port 3000 to localhost so the app is served
+through Nginx instead of exposing that port publicly.
 
 ## Move around
 
