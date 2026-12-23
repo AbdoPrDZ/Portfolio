@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #0a1526;
+  --color-deep: #060d18;
+  --color-graphite: #1b2738;
+  --color-mist: #b7c6da;
+  --color-electric: #2864f5;
+  --color-cyan: #35d6ff;
+  --color-lit: #ffd99a;
+  --color-unlit: #22385a;
+
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    @apply bg-navy text-white antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-cyan;
+  }
+}
+
+@layer components {
+  .button-primary {
+    @apply inline-flex min-h-12 items-center justify-center rounded-full bg-electric px-7 font-medium text-white transition-colors hover:bg-[#1f57e0] disabled:opacity-60;
+  }
+
+  .button-quiet {
+    @apply inline-flex min-h-12 items-center justify-center rounded-full border border-white/30 px-7 font-medium text-white transition-colors hover:border-white hover:bg-white/10;
+  }
+
+  .text-link {
+    @apply underline decoration-white/40 underline-offset-4 transition-colors hover:decoration-cyan;
+  }
+
+  .window {
+    @apply block bg-unlit;
+  }
+
+  .window-lit {
+    @apply bg-lit;
+    box-shadow: 0 0 10px rgb(255 217 154 / 0.35);
+    animation: light-up 0.4s ease-out backwards;
+  }
+}
+
+/* A window that lights up. Without the animation it is simply lit. */
+@keyframes light-up {
+  from {
+    background-color: var(--color-unlit);
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  /* With the keyboard the page jumps at once: a new slide that starts during another one can get lost. */
+  html:has(:focus-visible) {
+    scroll-behavior: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

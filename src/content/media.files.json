@@ -1,0 +1,65 @@
+{
+  "beda3a/data-model": {
+    "sizes": [
+      {
+        "file": "media/beda3a/data-model-640.webp",
+        "width": 640,
+        "height": 358
+      },
+      {
+        "file": "media/beda3a/data-model-1280.webp",
+        "width": 1280,
+        "height": 715
+      },
+      {
+        "file": "media/beda3a/data-model-1410.webp",
+        "width": 1410,
+        "height": 788
+      }
+    ],
+    "alt": "A diagram of ten linked tables: user, driver, client, truck, trip, order, expense, mini payload, order payload and payload.",
+    "checked": "2026-12-22",
+    "sha256": "7c07a9a92944e391fbf83d7e7693308bd10384926de9e0b99988ac3e2de45302"
+  },
+  "digital-clock/custom": {
+    "sizes": [
+      {
+        "file": "media/digital-clock/custom-640.webp",
+        "width": 640,
+        "height": 146
+      },
+      {
+        "file": "media/digital-clock/custom-800.webp",
+        "width": 800,
+        "height": 182
+      }
+    ],
+    "alt": "The settings file on the left, with colour, font and sizes, and the clock on the right in a digital display font.",
+    "checked": "2026-12-22",
+    "sha256": "f1152208ccd08841e99f08899da41f045b4004ba0bc937c91169ded7a2ba2cfa"
+  },
+  "digital-clock/default": {
+    "sizes": [
+      {
+        "file": "media/digital-clock/default-563.webp",
+        "width": 563,
+        "height": 157
+      }
+    ],
+    "alt": "A clock in green handwriting on a dark blue starry desktop: 22:48:04, Sunday 2025-12-14.",
+    "checked": "2026-12-22",
+    "sha256": "115f7e39cb1921b074ab351f09281b026ba6fae519423a4ecaab27c6657044f8"
+  },
+  "digital-clock/hover": {
+    "sizes": [
+      {
+        "file": "media/digital-clock/hover-494.webp",
+        "width": 494,
+        "height": 130
+      }
+    ],
+    "alt": "The same clock with a round red button marked X at its top right corner.",
+    "checked": "2026-12-22",
+    "sha256": "ab216fc579744afe2c29f47c37d207cd8093f9db1fa5c4d7d95c50e366f30eef"
+  }
+}

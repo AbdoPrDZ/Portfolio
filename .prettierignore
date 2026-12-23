@@ -1,0 +1,17 @@
+# Written by hand or by other tools
+.agents/
+AGENTS.md
+media/
+assets/
+public/
+skills-lock.json
+package-lock.json
+
+# Generated
+.next/
+.next-try/
+next-env.d.ts
+playwright-report/
+.vitest/
+test-results/
+coverage/

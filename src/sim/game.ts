@@ -1,0 +1,305 @@
+import { createCamera, NO_LOOK, type Look } from "./camera/camera.ts";
+import type { DistrictId } from "../city/schema.ts";
+import { words } from "../content/words.ts";
+import { createCars } from "./car/cars.ts";
+import { createCrowd } from "./crowd/crowd.ts";
+import type { Level } from "./levels/level.ts";
+import { createDoors } from "./doors/doors.ts";
+import { callButton, createElevator, type Rider } from "./elevator/elevator.ts";
+import { bestOffer, type Offer } from "./interaction/offers.ts";
+import { createExhibits, type Exhibit } from "./interaction/exhibits.ts";
+import { createLoop } from "./loop.ts";
+import { createNoises } from "./noises.ts";
+import { createGuide } from "./robot/guide.ts";
+import { createMemory, type Memory } from "./robot/speech.ts";
+import { createClock, type Clock } from "./sky/clock.ts";
+import { createPlayer, NO_INTENT, type Intent } from "./player/player.ts";
+import { floorAt } from "./player/walker.ts";
+import { createStreaming } from "./streaming/streaming.ts";
+import { groundDistance, headingTo, place, turnBetween, vec, type Vec3 } from "./space.ts";
+import { whereIs, type Where } from "./where.ts";
+import { createWorld } from "./world.ts";
+
+/** What the visitor asks for in one picture. */
+export type Input = { intent: Intent; look: Look };
+export const NO_INPUT: Input = { intent: NO_INTENT, look: NO_LOOK };
+
+export type Game = Awaited<ReturnType<typeof createGame>>;
+
+/** The whole game without a screen: tests play it in the same way as a visitor does. */
+export async function createGame(
+  level: Level,
+  memory: Memory = createMemory(),
+  clock: Clock = createClock(),
+) {
+  const world = await createWorld(level.ground);
+  world.add(level.solids);
+  const noises = createNoises();
+  const player = createPlayer(world, level.start);
+  const doors = createDoors(world, level.doors ?? []);
+  const elevators = (level.elevators ?? []).map((spot) => createElevator(world, spot));
+  const exhibits = createExhibits(world, level.exhibits ?? [], (id) => game.open(id));
+  const streaming = createStreaming({
+    exhibits: exhibits.all.map(({ id, at, machine }) => ({ id, at, open: machine.car !== null })),
+    buildings: (level.buildings ?? []).map(({ layout, ground }) => ({
+      id: layout.building.id,
+      ground,
+      ...layout.building.size,
+      floors: layout.levels.map((y) => ground.at.y + y),
+    })),
+  });
+  world.step();
+  const camera = createCamera(world, level.start);
+
+  const visitor: Rider = {
+    get at() {
+      return player.view().at;
+    },
+    carry: player.carry,
+    rescue: (to) => game.teleport(to),
+  };
+
+  /** Whether something at this place could be in the picture. */
+  const isSeen = (at: Vec3) => {
+    const from = visitor.at;
+    const isNear = Math.abs(at.y - from.y) < 3.4 && groundDistance(at, from) < 40;
+    return isNear && Math.abs(turnBetween(camera.heading, headingTo(from, at))) < 1.1;
+  };
+  /** Whether a car at this place could be seen, near or far. */
+  const isInView = (at: Vec3) => {
+    const from = visitor.at;
+    return (
+      groundDistance(at, from) < 160 &&
+      Math.abs(turnBetween(camera.heading, headingTo(from, at))) < 0.95
+    );
+  };
+  const cars = level.traffic
+    ? createCars(world, player, level.traffic, { words: words.car, isSeen: isInView, noises })
+    : null;
+  const crowd = createCrowd({
+    streets: level.streets ?? null,
+    buildings: level.buildings ?? [],
+    blocks: cars?.blocks ?? null,
+    land: level.ground ?? null,
+    cars,
+    isSeen: isInView,
+  });
+  const guides = (level.guides ?? []).map((spot) => {
+    const own = elevators.filter(({ spot: { id } }) =>
+      id.startsWith(`${spot.layout.building.id}.`),
+    );
+    return createGuide(spot, own, memory, isSeen);
+  });
+
+  let intent = NO_INTENT;
+  let jump = false;
+  const loop = createLoop(() => {
+    player.begin();
+    cars?.begin();
+    crowd.begin();
+    // Everybody else stands at their desk, and costs nothing.
+    const active = guides.filter(
+      (guide) =>
+        !guide.isQuiet ||
+        guide.id === game.where?.building.layout.building.id ||
+        guide.hasInYard(visitor.at),
+    );
+    for (const guide of active) guide.begin();
+    // A robot that stands near a door does not keep it open.
+    const walking = active.filter(({ body }) => body.walking);
+    doors.step([visitor.at, ...walking.map(({ rider }) => rider.at), ...crowd.walking]);
+    const riders = [visitor, ...active.map(({ rider }) => rider)];
+    for (const elevator of elevators) elevator.step(riders);
+    // What moved is found by the visitor only after this step.
+    world.step();
+    const wish = game.halted ? NO_INTENT : { ...intent, jump };
+    cars?.step(wish, crowd.inTheWay);
+    if (!cars?.holds) player.step(wish, camera.heading);
+    jump = false;
+    exhibits.step(visitor.at);
+    const { cabin, reading } = game;
+    for (const guide of active) {
+      const { at, heading } = player.view();
+      guide.step({
+        at,
+        heading,
+        speed: player.speed,
+        cabin,
+        reading: reading !== null,
+        time: exhibits.clock,
+      });
+    }
+    if (reading && reading.machine.version !== opened) {
+      opened = reading.machine.version;
+      game.guide?.used(reading.id);
+    }
+    // As people do: once the ride starts, they look at the door.
+    const leaves = cabin && (cabin.state !== "open" || cabin.going.length > 0);
+    if (leaves && player.speed < 0.2) player.turnTo(cabin.spot.heading);
+    game.where = whereIs(level.buildings ?? [], player.view().at);
+    crowd.step(
+      { at: player.view().at, where: game.where },
+      active.map(({ id, rider }) => ({ id, at: rider.at })),
+    );
+  });
+
+  function offers(): Offer[] {
+    // In a cabin the panel has everything there is to do.
+    if (game.cabin) return [];
+    if (cars?.holds) return cars.offers();
+    const { at } = player.view();
+    const calls = elevators.flatMap((elevator): Offer[] => {
+      const { spot } = elevator;
+      if (Math.hypot(spot.at.x - at.x, spot.at.z - at.z) > 6 || elevator.holds(at)) return [];
+      const floor = spot.floors.find(({ y }) => Math.abs(y - at.y) < 1);
+      const isHere = elevator.level === floor?.level;
+      if (!floor || (isHere && ["open", "opening"].includes(elevator.state))) return [];
+      return [
+        {
+          id: `${spot.id}.call`,
+          label: elevator.going.includes(floor.level) ? words.elevator.coming : words.elevator.call,
+          at: place(callButton(spot), vec(spot.at.x, floor.y, spot.at.z), spot.heading),
+          reach: 2.6,
+          act: () => elevator.call(floor.level),
+        },
+      ];
+    });
+    const others = [...calls, ...exhibits.offers(player.view()), ...(cars?.offers() ?? [])];
+    if (bestOffer(others, player.view())) return others;
+    // A robot stands beside what it explains, so it comes last. On a tour it is part of the talk already.
+    const robots = guides.flatMap((guide): Offer[] => {
+      if (!guide.isVisited || guide.asks || guide.mode !== "none" || guide.rider.at.y - at.y > 1)
+        return [];
+      return [
+        {
+          id: `${guide.id}.robot`,
+          label: `${words.guide.talk} ${guide.name}`,
+          at: guide.rider.at,
+          reach: 2.8,
+          act: () => guide.ask(),
+        },
+      ];
+    });
+    return [...others, ...robots];
+  }
+
+  /** The state of the exhibit that the visitor saw last. */
+  let opened = 0;
+
+  const game = {
+    level,
+    /** The time of day in the city. */
+    clock,
+    world,
+    player,
+    doors,
+    elevators,
+    exhibits,
+    /** Which floors and exhibits are loaded. */
+    streaming,
+    guides,
+    /** The other inhabitants of the city. */
+    crowd,
+    cars,
+    camera,
+    /** What made a noise since somebody listened. */
+    noises,
+    loop,
+    /** The visitor stands still, for example while they read a panel. Everything else goes on. */
+    halted: false,
+    /** How far the picture is between the last two steps, from 0 to 1. */
+    between: 1,
+    /** The building and floor that the visitor is in. */
+    where: null as Where,
+
+    /** Runs everything for one picture. */
+    frame(seconds: number, input: Input) {
+      intent = input.intent;
+      // Kept until a step sees it: a fast screen draws more pictures than there are steps.
+      jump ||= input.intent.jump;
+      game.between = loop.advance(seconds);
+      streaming.frame(seconds, {
+        at: player.view().at,
+        building: game.where?.building.layout.building.id ?? null,
+        cabin: game.cabin,
+      });
+      if (!loop.paused) {
+        const car = cars?.mine?.body;
+        const view = player.view(game.between);
+        // In a drift the view looks more to where the car goes than to where its nose looks.
+        const aside = car ? car.view(game.between).slip * 0.6 : 0;
+        camera.frame(
+          Math.min(seconds, 0.1),
+          {
+            at: view.at,
+            heading: view.heading - aside,
+            speed: car ? Math.abs(car.speed) : player.speed,
+            lift: player.lift(game.between),
+            rush: car?.boost.on ? 1 : 0,
+          },
+          game.halted ? NO_LOOK : input.look,
+          car ? "car" : game.cabin ? "cabin" : game.where ? "indoors" : "outdoors",
+        );
+      }
+    },
+
+    /** What the visitor can do at this place. */
+    get offer() {
+      return game.halted ? null : bestOffer(offers(), player.view());
+    },
+    interact() {
+      const { offer } = game;
+      if (!offer) return;
+      if (cars?.holds) return offer.act();
+      player.interact(headingTo(player.view().at, offer.at));
+      offer.act();
+    },
+    /** The exhibit that the visitor is reading. They stand still and see it from the front. */
+    reading: null as Exhibit | null,
+    open(id: string) {
+      game.reading = exhibits.find(id);
+      opened = game.reading?.machine.version ?? 0;
+      game.halted = game.reading !== null;
+      camera.focus(game.reading);
+    },
+    close() {
+      game.reading = null;
+      game.halted = false;
+      camera.focus(null);
+    },
+    /** The robot of the building that the visitor is in, or the one that is still talking to them. */
+    get guide() {
+      return (
+        guides.find(({ isVisited }) => isVisited) ??
+        guides.find(({ speech }) => speech.busy) ??
+        null
+      );
+    },
+    /** The district to which a light on the ground leads, because the visitor chose it at a model. */
+    get lit(): DistrictId | null {
+      for (const { content, machine } of exhibits.all) {
+        const { show } = content;
+        if (show?.type !== "object-with-callouts") continue;
+        const leads = show.callouts[machine.pick]?.leads;
+        if (leads) return leads;
+      }
+      return null;
+    },
+    /** The elevator that the visitor stands in. */
+    get cabin() {
+      const { at } = player.view();
+      return elevators.find((elevator) => elevator.holds(at)) ?? null;
+    },
+
+    /** Puts the visitor somewhere else, never under the ground. */
+    teleport(to: { at: Vec3; heading: number }) {
+      cars?.drop();
+      const lowest = world.land ? floorAt(world.land, to.at.x, to.at.z) : -Infinity;
+      player.teleport({ ...to, at: { ...to.at, y: Math.max(to.at.y, lowest) } });
+      camera.reset(to.heading);
+    },
+
+    dispose: () => world.dispose(),
+  };
+  return game;
+}

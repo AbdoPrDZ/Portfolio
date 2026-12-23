@@ -1,0 +1,30 @@
+# Private and local
+.agents/knowledge/private/
+.agents/pre-bueprints/
+media/inbox/
+
+# Downloaded 3D objects, textures and sounds. Rebuild with: node scripts/fetch-assets.mjs
+assets/download/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Dependencies, builds and test output
+node_modules/
+.next/
+.next-try/
+out/
+build/
+dist/
+coverage/
+test-results/
+playwright-report/
+.vitest/
+blob-report/
+*.tsbuildinfo
+next-env.d.ts
+*.log
+.DS_Store
+Thumbs.db

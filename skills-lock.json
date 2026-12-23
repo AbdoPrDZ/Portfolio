@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "blueprint-plan-progress": {
+      "commit": "ac24d5dd4de051ddaa9512a62414ccc6cff60037",
+      "computedHash": "6d2fca681cbfc1aa76df438310308ed8b71bf9cdcf38493adb049b0251849246",
+      "skillPath": "skills/blueprint-plan-progress/SKILL.md",
+      "source": "AbdoPrDZ/ai-skills",
+      "sourceType": "github"
+    },
+    "project-context": {
+      "commit": "ac24d5dd4de051ddaa9512a62414ccc6cff60037",
+      "computedHash": "1b2cb7b6d635dbd9963aaeb3c5936927208e0fac9ac9e8876825a289008b3519",
+      "skillPath": "skills/project-context/SKILL.md",
+      "source": "AbdoPrDZ/ai-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
