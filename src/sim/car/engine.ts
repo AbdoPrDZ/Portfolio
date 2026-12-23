@@ -8,7 +8,7 @@ export const TURNS = { idle: 850, most: 6200 };
  * How fast the car goes in each gear at the highest turns, in metres per second. The game accelerates three times as
  * fast as a real car, so it has fewer gears than one: otherwise it would change them twice in a second.
  */
-const GEARS = [12.5, 19, 28.5, 42, 60];
+const GEARS = [15.5, 25, 38.5, 59, 84];
 /** At these turns the next gear comes, and the one before: first when it rolls calmly, then when it pulls. */
 const UP = { calm: 2300, full: 5900 };
 const DOWN = { calm: 1250, full: 3600 };

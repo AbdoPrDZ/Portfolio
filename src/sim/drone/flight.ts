@@ -1,3 +1,4 @@
+import { backInside } from "../../city/kit/coast.ts";
 import { STEP } from "../loop.ts";
 import { clamp, direction, ease, mix, mixAngle, mixVec, turnBetween, type Vec3 } from "../space.ts";
 import type { Air } from "./air.ts";
@@ -12,8 +13,8 @@ export const DRONE = {
 };
 /** Metres per second. So slow it never flies through something between two steps. */
 export const FLIES = { normal: 9, fast: 19, up: 5.5, down: 4.5 };
-/** The highest place, in metres over the plaza, and the furthest from its middle: behind it the city ends. */
-export const BOUNDS = { high: 62, far: 258, low: 0.55 };
+/** The highest place, in metres over the plaza, and how near it comes to the border of the city. */
+export const BOUNDS = { high: 62, edge: 12, low: 0.55 };
 /** How quickly the speed follows the wish, per second. It glides on for a moment, as a drone does. */
 const GRIP = { goes: 2.3, stops: 1.9, rises: 4 };
 /** Radians for each metre per second of its speed, and for each one of what is still missing. */
@@ -106,15 +107,16 @@ export function createFlight(home: { at: Vec3; heading: number }, air: Air) {
         next.y = BOUNDS.high;
         velocity.y = Math.min(0, velocity.y);
       }
-      const far = Math.hypot(next.x, next.z);
-      if (far > BOUNDS.far) {
-        // Along the edge of the city, and never over it.
-        const [ox, oz] = [next.x / far, next.z / far];
+      // Along the edge of the city and of the sea, and never over it.
+      const [x, y] = backInside([next.x, -next.z], BOUNDS.edge);
+      const far = Math.hypot(next.x - x, next.z + y);
+      if (far > 0) {
+        const [ox, oz] = [(next.x - x) / far, (next.z + y) / far];
         const out = Math.max(0, velocity.x * ox + velocity.z * oz);
         velocity.x -= ox * out;
         velocity.z -= oz * out;
-        next.x = ox * BOUNDS.far;
-        next.z = oz * BOUNDS.far;
+        next.x = x;
+        next.z = -y;
       }
       now.at = next;
 

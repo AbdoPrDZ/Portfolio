@@ -1,13 +1,14 @@
 import { land } from "../data/land.ts";
 import { distanceTo, avenueBox, buildingBox, onward, squareBox, type Point } from "../plan.ts";
 import type { Building, City, District, DistrictId } from "../schema.ts";
+import { besideSeaRoad, isAtSeaRoad, onSeaRoad } from "./coast.ts";
 import { frame, type Frame } from "./flat.ts";
 
 // Where cars drive in the city: lanes on the right side of every street, a round way in the plaza and in each square,
 // and the ring road. It is all calculated from the same numbers as the streets.
 
 /** Where a car can take somebody. */
-export type StopId = DistrictId | "lake";
+export type StopId = DistrictId | "lake" | "sea";
 
 /** One direction of a piece of road. It leads from one node to another. */
 export type Lane = { from: string; to: string; points: Point[] };
@@ -23,8 +24,8 @@ export type Roads = {
 
 /** From the middle of a street to the middle of a lane. */
 const LANE = 2.2;
-/** The round ways: around the fountain, and in the middle of a square. */
-const ROUND = { plaza: 15.5, square: 5.2 };
+/** The round ways: around the fountain, in the middle of a square, and around the bed at the sea. */
+const ROUND = { plaza: 15.5, square: 5.2, sea: 9.6 };
 /** So far from the middle of a crossing its lanes begin to bend. */
 const CROSSING = 11;
 /** Metres between two points of a lane. */
@@ -102,6 +103,63 @@ export function roadsOf({
   const middle: Point = [0, 0];
   const edge = city.plaza.radius - 14;
 
+  /** The ring road between two streets, and in the middle of it the crossing with the road to the sea. */
+  function seaRoad(
+    gap: Record<"before" | "after", string> &
+      Record<"from" | "to" | "bow", number> & { middle: number },
+  ) {
+    const { before, after, from, to, bow } = gap;
+    const [near, far] = [gap.middle - bow, gap.middle + bow];
+    const [r0, r1] = [radius + LANE, radius - LANE];
+    lane(`${before}.ring+`, "sea.at+", round(middle, r0, from, near));
+    lane("sea.at+", "sea.on+", round(middle, r0, near, far));
+    lane("sea.on+", `${after}.at-ring+`, round(middle, r0, far, to));
+    lane(`${after}.ring-`, "sea.at-", round(middle, r1, to, far));
+    lane("sea.at-", "sea.on-", round(middle, r1, far, near));
+    lane("sea.on-", `${before}.at-ring-`, round(middle, r1, near, from));
+
+    const { at, radius: wide } = land.sea.turn;
+    const [start, gate] = [radius + CROSSING, -at[1] - ROUND.sea - 8];
+    const out = (south: number): Aim => ({
+      at: besideSeaRoad(LANE, south),
+      to: onSeaRoad(south).ahead,
+    });
+    const home = (south: number): Aim => {
+      const [x, y] = onSeaRoad(south).ahead;
+      return { at: besideSeaRoad(-LANE, south), to: [-x, -y] };
+    };
+    lane("sea.at+", "sea.out", bend(onCircle(middle, r0, near), out(start)));
+    lane("sea.at-", "sea.out", bend(onCircle(middle, r1, far, -1), out(start)));
+    lane("sea.home", "sea.on+", bend(home(start), onCircle(middle, r0, far)));
+    lane("sea.home", "sea.on-", bend(home(start), onCircle(middle, r1, near, -1)));
+
+    // Along all bends of the road, and around the bed at its end. The car stops where it looks at the water.
+    const count = Math.round((gate - start) / EVERY);
+    const [west, south, east] = [180, 270, 360].map((degrees) => degrees * DEGREE) as [
+      number,
+      number,
+      number,
+    ];
+    lane("sea.out", "sea.stop", [
+      ...along(count, (t) => out(mix(start, gate, t)).at),
+      ...bend(out(gate), onCircle(at, ROUND.sea, west)).slice(1),
+      ...round(at, ROUND.sea, west, south).slice(1),
+    ]);
+    lane("sea.stop", "sea.home", [
+      ...round(at, ROUND.sea, south, east),
+      ...bend(onCircle(at, ROUND.sea, east), home(gate)).slice(1),
+      ...along(count, (t) => home(mix(gate, start, t)).at).slice(1),
+    ]);
+    // At the edge of the round place, on the side of the promenade.
+    const beside = -38 * DEGREE;
+    const spot = wide - 2.3;
+    parking.push({
+      id: "sea",
+      at: [at[0] + Math.cos(beside) * spot, at[1] + Math.sin(beside) * spot],
+      toward: [-Math.sin(beside), Math.cos(beside)],
+    });
+  }
+
   for (const [i, { id, district, ahead, angle }] of streets.entries()) {
     const at: Frame = frame(middle, ahead);
     const back: Point = [-ahead[0], -ahead[1]];
@@ -144,7 +202,10 @@ export function roadsOf({
     /** The street that leads to the lake begins here. */
     const half = isLake < 0.2 ? Math.atan2(land.lake.at[1], land.lake.at[0]) : null;
     const [a, b] = [angle + bow, nextAngle - bow];
-    if (half === null) {
+    const south = TURN * 0.75;
+    if (Math.abs(south - (angle + nextAngle) / 2) < 0.2) {
+      seaRoad({ before: id, after: next.id, from: a, to: b, middle: south, bow });
+    } else if (half === null) {
       lane(`${id}.ring+`, `${next.id}.at-ring+`, round(middle, r0, a, b));
       lane(`${next.id}.ring-`, `${id}.at-ring-`, round(middle, r1, b, a));
     } else {
@@ -206,7 +267,7 @@ export function roadsOf({
     });
   }
   stops.unshift({ id: "p", nodes: ["p.stop"] });
-  stops.push({ id: "lake", nodes: ["lake.+", "lake.-"] });
+  stops.push({ id: "lake", nodes: ["lake.+", "lake.-"] }, { id: "sea", nodes: ["sea.stop"] });
 
   const boxes = districts.flatMap((district) =>
     [squareBox(district), avenueBox(district, city)].flatMap((box) => box ?? []),
@@ -218,7 +279,7 @@ export function roadsOf({
     isPaved: (at) => {
       const r = Math.hypot(...at);
       if (r < city.plaza.radius || Math.abs(r - radius) < city.ring.width / 2) return true;
-      return boxes.some((box) => distanceTo(box, at) === 0);
+      return isAtSeaRoad(at) || boxes.some((box) => distanceTo(box, at) === 0);
     },
   };
 }

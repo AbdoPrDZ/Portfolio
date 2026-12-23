@@ -130,6 +130,11 @@ User decisions, 2026-12-23, seventh round, the visual redesign:
     the legs glow and light the ground, and streaks of light follow the body. The ground reflects both. It ends in a slide.
 42. **Space pressed again in the air is a long jump.** The second speed and the long jump are for the streets. They do not work in buildings
     and elevators.
+43. **The cars are faster, and draw light behind them, too**: 122 km/h, and 187 with the boost, which lasts 8 seconds. Red streaks follow the
+    rear lamps and blue ones the sides, more of them with the boost, and the street reflects them.
+44. **There is a sea in the south, and a long road leads to it.** It begins at the ring road between districts D and E, bends through trees,
+    goes over a last rise from where the sea is seen at once, and ends at a round place with a promenade. Visitors walk, drive, fly and swim
+    there. The city has no building there: it is a place to look, and holds no content.
 
 Decisions 19 to 28 bring parts of phases 21, 22 and 25 forward. After phase 19 the order of decision 7 goes on, unless the owner
 says otherwise.
@@ -182,7 +187,7 @@ The full description is in the [City Book](PRS_LAND.city.md). In short:
                                           & Knowledge
 ```
 
-- 24 buildings, 82 floors, 24 robots, about 540 m across. A run from the plaza to any district takes about half a
+- 24 buildings, 82 floors, 24 robots, about 540 m across, and a road of about 260 m to the sea. A run from the plaza to any district takes about half a
   minute.
 - Every building: reception or showroom, robot, elevator, stairs, at least one upper floor of real content.
 - Every approved project has exactly one home, and other buildings point to it.

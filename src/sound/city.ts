@@ -1,5 +1,6 @@
 import { plaza } from "@/city/data/plaza";
 import { land } from "@/city/data/land";
+import { fromSea } from "@/city/kit/coast";
 import type { Sound } from "@/lib/audio/bank";
 import type { Game } from "@/sim/game";
 import type { Citizen, Doing } from "@/sim/crowd/citizen";
@@ -22,6 +23,7 @@ const MIX = {
   fountain: 0.55,
   fall: 0.95,
   shore: 0.2,
+  sea: 0.62,
   crowd: 0.24,
   voice: 1.05,
   room: 0.16,
@@ -48,6 +50,7 @@ const HALF = {
   fountain: 13,
   fall: 26,
   shore: 9,
+  sea: 34,
   voice: 3.2,
   step: 3.5,
   doors: 4,
@@ -194,7 +197,17 @@ export function createCityNoises(ctx: BaseAudioContext, out: AudioNode, sounds: 
     const [dx, dz] = [ears.at.x - middle.x, ears.at.z - middle.z];
     const share = Math.hypot(dx / lake.wide, dz / lake.long);
     const toShore = Math.max(0, share - 1) * Math.min(lake.wide, lake.long);
-    around.shore.put(MIX.shore * near(toShore, HALF.shore), 0, at);
+    // The sea is the same water, but it comes in long waves, and it is heard from far away.
+    const toSea = Math.max(0, fromSea([ears.at.x, -ears.at.z]));
+    const swell = 0.6 + 0.28 * Math.sin(at * 0.86) + 0.12 * Math.sin(at * 0.53 + 1.4);
+    around.shore.put(
+      Math.max(
+        MIX.shore * near(toShore, HALF.shore),
+        MIX.sea * swell * near(toSea, HALF.sea) * clamp((230 - toSea) / 90, 0, 1),
+      ),
+      0,
+      at,
+    );
     around.frogs.put(MIX.frogs * night * near(toShore, 22), 0, at);
 
     const people = game.crowd.people.filter(

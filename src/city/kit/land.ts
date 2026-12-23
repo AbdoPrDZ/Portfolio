@@ -1,4 +1,5 @@
 import type { Vec3 } from "../../sim/space.ts";
+import type { Solid } from "../../sim/world.ts";
 import type { Point } from "../plan.ts";
 import type { Sign } from "./types.ts";
 
@@ -82,5 +83,7 @@ export type Place = {
   paving: Paving[];
   objects: StreetObject[];
   signs: Sign[];
+  /** Where nobody goes further, although nothing is seen there: in the water. */
+  walls?: Solid[];
   blocks?: Block[];
 };

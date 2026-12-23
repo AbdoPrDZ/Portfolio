@@ -23,7 +23,7 @@ export type Track = {
 export type Fits = (pose: Pose, room: number) => boolean;
 
 /** Metres per second: on a lane, and forwards and backwards on the way to one. */
-const CAP = { lane: 24, free: 7, back: 3 };
+const CAP = { lane: 29, free: 7, back: 3 };
 /** For each second: to the side in a bend, and forwards and backwards. */
 const SOFT = { side: 6.2, gas: 6.5, brake: 5.5 };
 
@@ -108,7 +108,10 @@ export type Map3 = ReturnType<typeof createRoadMap>;
 /** The side of a square of the map of distances, in metres, and how far it reaches from the middle of the city. */
 const SQUARE = 3;
 const REACH = 288;
-const SIDE = Math.ceil((REACH * 2) / SQUARE);
+/** To the south it goes on to the sea. */
+const SOUTH = 540;
+const WIDE = Math.ceil((REACH * 2) / SQUARE);
+const LONG = Math.ceil((REACH + SOUTH) / SQUARE);
 
 /** Between two benches a car may fit and still not get around the corner, so there each metre counts more. */
 const TIGHT = 7;
@@ -185,14 +188,18 @@ export function createRoadMap({ lanes, stops }: Roads, roomAt: (at: Flat) => 0 |
   /** Asked for once for the whole city, before the first drive. */
   let open: Uint8Array | null = null;
   const openSquares = () =>
-    (open ??= Uint8Array.from({ length: SIDE * SIDE }, (_, i) =>
-      roomAt(middleOf(i % SIDE, Math.floor(i / SIDE))),
+    (open ??= Uint8Array.from({ length: WIDE * LONG }, (_, i) =>
+      roomAt(middleOf(i % WIDE, Math.floor(i / WIDE))),
     ));
   const middleOf = (i: number, k: number): Flat => ({
     x: (i + 0.5) * SQUARE - REACH,
     z: (k + 0.5) * SQUARE - REACH,
   });
-  const squareOf = (value: number) => clamp(Math.floor((value + REACH) / SQUARE), 0, SIDE - 1);
+  const squareOf = ({ x, z }: Flat) =>
+    [
+      clamp(Math.floor((x + REACH) / SQUARE), 0, WIDE - 1),
+      clamp(Math.floor((z + REACH) / SQUARE), 0, LONG - 1),
+    ] as const;
 
   /** From everywhere in the city around all obstacles to a lane, and on it to a stop. */
   const fields = new Map<StopId, Float32Array>();
@@ -201,10 +208,11 @@ export function createRoadMap({ lanes, stops }: Roads, roomAt: (at: Flat) => 0 |
     if (!field) {
       const free = openSquares();
       const rest = restTo(stop);
-      const least = new Float32Array(SIDE * SIDE).fill(Infinity);
+      const least = new Float32Array(WIDE * LONG).fill(Infinity);
       const queue = createQueue<number>();
       const begin = (at: Flat, cost: number) => {
-        const index = squareOf(at.z) * SIDE + squareOf(at.x);
+        const [i, k] = squareOf(at);
+        const index = k * WIDE + i;
         if (cost >= least[index]!) return;
         least[index] = cost;
         queue.push(cost, index);
@@ -212,17 +220,17 @@ export function createRoadMap({ lanes, stops }: Roads, roomAt: (at: Flat) => 0 |
       for (const { road, i, at } of spots)
         begin(at, (road.length - road.along[i]! + rest.get(road.to)!) * ON_LANE);
       for (const end of endsOf(stop)) begin(end, 0);
-      const ready = new Uint8Array(SIDE * SIDE);
+      const ready = new Uint8Array(WIDE * LONG);
       while (queue.size) {
         const index = queue.pop()!;
         if (ready[index]) continue;
         ready[index] = 1;
-        const [i, k] = [index % SIDE, Math.floor(index / SIDE)];
+        const [i, k] = [index % WIDE, Math.floor(index / WIDE)];
         for (let di = -1; di <= 1; di++) {
           for (let dk = -1; dk <= 1; dk++) {
             const [ni, nk] = [i + di, k + dk];
-            if (ni < 0 || nk < 0 || ni >= SIDE || nk >= SIDE) continue;
-            const next = nk * SIDE + ni;
+            if (ni < 0 || nk < 0 || ni >= WIDE || nk >= LONG) continue;
+            const next = nk * WIDE + ni;
             if (!free[next]) continue;
             const cost =
               least[index]! + Math.hypot(di, dk) * SQUARE * (free[next] === 1 ? TIGHT : 1);
@@ -237,14 +245,14 @@ export function createRoadMap({ lanes, stops }: Roads, roomAt: (at: Flat) => 0 |
     const known = field;
     // The best of the squares around, because the middle of its own one may be taken by a tree.
     return ({ x, z }: Flat) => {
-      const [i, k] = [squareOf(x), squareOf(z)];
+      const [i, k] = squareOf({ x, z });
       let best = Infinity;
       for (let di = -1; di <= 1; di++) {
         for (let dk = -1; dk <= 1; dk++) {
           const [ni, nk] = [i + di, k + dk];
-          if (ni < 0 || nk < 0 || ni >= SIDE || nk >= SIDE) continue;
+          if (ni < 0 || nk < 0 || ni >= WIDE || nk >= LONG) continue;
           const there = middleOf(ni, nk);
-          best = Math.min(best, known[nk * SIDE + ni]! + Math.hypot(there.x - x, there.z - z));
+          best = Math.min(best, known[nk * WIDE + ni]! + Math.hypot(there.x - x, there.z - z));
         }
       }
       return best;

@@ -7,15 +7,19 @@ import { useHud, type Drive } from "@/store/hud";
 import { takesKeys, type Controls } from "@/ui/input/controls";
 
 const say = words.car;
-const nameOf = (stop: StopId, lake: string = say.lake) =>
-  districts.find(({ id }) => id === stop)?.name ?? lake;
+/** What is not a district has a name of its own: one for the list, and one in a sentence. */
+const nameOf = (stop: StopId, isInSentence = false) => {
+  if (stop === "lake") return isInSentence ? say.toLake : say.lake;
+  if (stop === "sea") return isInSentence ? say.toSea : say.sea;
+  return districts.find(({ id }) => id === stop)!.name;
+};
 /** On a small screen the list would cover the street. */
 const hasRoom = () => innerWidth > 640 && innerHeight > 560;
 
 function sayWhat({ trip }: Drive) {
   if (!trip) return say.hand;
   if (trip.state === "goes" || trip.state === "there")
-    return `${say[trip.state]} ${nameOf(trip.stop, say.toLake)}`;
+    return `${say[trip.state]} ${nameOf(trip.stop, true)}`;
   return say[trip.state];
 }
 

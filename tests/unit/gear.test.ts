@@ -1,4 +1,5 @@
 import { city } from "@/city/data/city";
+import { roomInside } from "@/city/kit/coast";
 import { EDGE_OF } from "@/city/kit/streets";
 import { heightAt } from "@/city/kit/terrain";
 import type { Game } from "@/sim/game";
@@ -256,7 +257,7 @@ describe("a long jump", () => {
       hold(game, {}, 1.5);
       const { x, y, z } = feet(game);
       expect(y, `${i}`).toBeGreaterThan(heightAt([x, -z]) - 0.01);
-      expect(Math.hypot(x, z), `${i}`).toBeLessThan(EDGE_OF(city) + 0.2);
+      expect(roomInside([x, -z]), `${i}`).toBeGreaterThan(city.radius - EDGE_OF(city) - 0.2);
       expect(game.player.grounded, `${i} at ${x} ${y} ${z}`).toBe(true);
     }
   });

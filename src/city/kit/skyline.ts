@@ -1,5 +1,6 @@
 import { vec, type Vec3 } from "../../sim/space.ts";
 import type { City } from "../schema.ts";
+import { fromSea } from "./coast.ts";
 import { scatter } from "./flat.ts";
 import type { Block } from "./land.ts";
 import { heightAt } from "./terrain.ts";
@@ -11,8 +12,9 @@ const COUNT = 190;
 
 /** Blocks without names around the city, so it does not end at a hedge. Nobody can get there. */
 export function skylineOf({ radius }: City): Block[] {
-  /** Where there are mountains, nobody has built. */
-  const isLow = (at: Vec3) => heightAt([at.x, -at.z]) < 12;
+  /** Where there are mountains, nobody has built. The way to the sea and the view of it stay free. */
+  const isLow = ({ x, z }: Vec3) =>
+    heightAt([x, -z]) < 12 && fromSea([x, -z]) > 70 && !(z > 0 && Math.abs(x) < 175);
   const random = scatter(77);
   return Array.from({ length: COUNT }, (_, i) => {
     const angle = ((i + random() * 0.8) / COUNT) * Math.PI * 2;

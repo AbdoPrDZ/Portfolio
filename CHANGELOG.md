@@ -25,6 +25,9 @@ and the numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0 
   visitor glow and light the street, streaks of light follow them, and both are reflected on the ground. They stop in a slide.
 - **A long jump.** Space pressed again in the air. Both work outside, and not in the buildings.
 - Sounds for the slide, for the air at the second speed and for the long jump.
+- **The sea.** A long road leads from the ring road to a promenade, a beach and a bay in the south. Visitors walk, drive or fly there, sit
+  on a bench and look at the waves, or swim out to the buoys. In a car it is the ninth place to choose.
+- **Streaks of light behind the car**: red ones from its lamps and blue ones from its sides, with their reflection on the street.
 - Visitors can sit down on couches, armchairs and benches.
 - The cars have a cabin, a steering wheel and doors that open. Visitors get in and out through them.
 
@@ -37,6 +40,7 @@ and the numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0 
 - The visitor moves with weight: they stand at ease, lean into starts and turns, brake softly, land in their knees, look where the
   camera looks, and put their feet on the slope.
 - People are larger, so they fit the doors and the furniture.
+- **Cars are faster**: 122 km/h instead of 90, and 187 with the boost. The boost lasts 8 seconds instead of 3.
 - Cars have two headlights, and the light of brakes and boost falls on the street.
 - Swimmers lie in the water and not above it.
 - Replaced the browser icon with the supplied monogram.

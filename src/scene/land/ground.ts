@@ -1,7 +1,18 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from "three";
 import type { Paved, Paving } from "@/city/kit/land";
 import { scatter } from "@/city/kit/flat";
-import { acrossLake, draped, heightAt, net, softNormalAt, waterAt } from "@/city/kit/terrain";
+import { fromSea } from "@/city/kit/coast";
+import {
+  acrossLake,
+  coast,
+  draped,
+  heightAt,
+  isFine,
+  net,
+  softNormalAt,
+  waterAt,
+} from "@/city/kit/terrain";
+import { land as places } from "@/city/data/land";
 import type { Point } from "@/city/plan";
 import { clamp } from "@/sim/space";
 import { GRAIN_NAMES, GRAINS, type Grain } from "@/scene/materials/sheet";
@@ -13,6 +24,8 @@ const LOW = -0.05;
 const NEAR = 275;
 /** Further than the fog lets anybody see. */
 const FAR = 640;
+/** South of here the coast has a net of its own. */
+const COAST = -262;
 
 /** What each kind of paving is made of. */
 const STONES: Record<Paved, Grain> = {
@@ -94,8 +107,8 @@ export function pavingGeometry(paving: Paving[], { land }: Skin) {
   return geometry;
 }
 
-/** Pieces of the meadow on each side of the city: what is behind the camera is then not drawn. */
-const PARTS = 5;
+/** Pieces of the meadow from west to east, and more from south to north: what is behind the camera is not drawn. */
+const PARTS = { across: 5, along: 7 };
 
 /** What the ground is made of at a place: grass, sand at the water, and rock where it is steep. */
 function groundColour(
@@ -108,6 +121,12 @@ function groundColour(
   const shore = acrossLake(at);
   if (shore < 1.16) colour.lerp(colours.sand, clamp((1.16 - shore) / 0.08, 0, 1));
   if (waterAt(at) > 0.1) colour.lerp(colours.bed, clamp(waterAt(at) / 1.4, 0, 1));
+  const beach = fromSea(at);
+  // Grass and sand meet in tufts, and not in a line.
+  const tufts =
+    beach < 90 ? 5 * Math.sin(at[0] * 0.21 + at[1] * 0.13) + 3 * Math.sin(at[0] * 0.53) : 0;
+  if (beach < 90) colour.lerp(colours.sand, clamp((41 + tufts - beach) / 9, 0, 1));
+  if (beach < 0) colour.lerp(colours.bed, clamp(-beach / 70, 0, 0.7));
   const steep = clamp((0.84 - up) / 0.12, 0, 1);
   return colour.lerp(colours.rock.clone().multiplyScalar(0.85 + light * 0.15), steep);
 }
@@ -135,14 +154,14 @@ export function meadowGeometries({ land }: Skin) {
   };
 
   const geometries = [];
-  const part = (all: number[], i: number) => {
+  const part = (all: number[], i: number, parts: number) => {
     const [from, to] = [all[0]!, all.at(-1)!];
-    return [from + ((to - from) * i) / PARTS, from + ((to - from) * (i + 1)) / PARTS] as const;
+    return [from + ((to - from) * i) / parts, from + ((to - from) * (i + 1)) / parts] as const;
   };
-  for (let row = 0; row < PARTS; row++) {
-    for (let column = 0; column < PARTS; column++) {
-      const [x0, x1] = part(xs, column);
-      const [y0, y1] = part(ys, row);
+  for (let row = 0; row < PARTS.along; row++) {
+    for (let column = 0; column < PARTS.across; column++) {
+      const [x0, x1] = part(xs, column, PARTS.across);
+      const [y0, y1] = part(ys, row, PARTS.along);
       const made = numbers();
       const known = new Map<number, number>();
       const pointOf = (i: number, j: number) => {
@@ -159,7 +178,7 @@ export function meadowGeometries({ land }: Skin) {
         if (ys[j]! < y0 || ys[j]! >= y1) continue;
         for (let i = 0; i < xs.length - 1; i++) {
           if (xs[i]! < x0 || xs[i]! >= x1) continue;
-          if (Math.hypot(xs[i]!, ys[j]!) > NEAR + 6) continue;
+          if (!isFine([xs[i]!, ys[j]!])) continue;
           const [sw, se, ne, nw] = [
             pointOf(i, j),
             pointOf(i + 1, j),
@@ -182,14 +201,46 @@ export function meadowGeometries({ land }: Skin) {
       const angle = ((turn % turns) / turns) * Math.PI * 2;
       const at: Point = [Math.cos(angle) * r, Math.sin(angle) * r];
       node(made, at, heightAt(at) - (ring ? 0 : 1.5), 0.94);
-      if (ring === rings || turn === turns) continue;
+      if (ring === rings || turn === turns || Math.sin(angle + Math.PI / turns) * r < COAST)
+        continue;
       const here = ring * (turns + 1) + turn;
       const out = here + turns + 1;
       made.index.push(here, out, out + 1, here, out + 1, here + 1);
     }
   }
-  geometries.push(geometryOf(made));
+  geometries.push(geometryOf(made), coastGeometry(node));
   return geometries;
+}
+
+/** The land around the beach, with the two capes. Where nobody can see the ground of the sea there is none. */
+function coastGeometry(node: (made: Numbers, at: Point, height: number, light: number) => void) {
+  const made = numbers();
+  const { xs, ys, isInside } = coast;
+  const unseen = places.sea.level - 5;
+  const highs = ys.map((y) => xs.map((x) => heightAt([x, y])));
+  for (const [j, y] of ys.entries())
+    for (const [i, x] of xs.entries())
+      // It goes down under the fine net.
+      node(made, [x, y], highs[j]![i]! - (isInside([x, y]) ? 3 : 0.3), 0.94);
+  for (let j = 0; j < ys.length - 1; j++) {
+    for (let i = 0; i < xs.length - 1; i++) {
+      const corners = [
+        [i, j],
+        [i + 1, j],
+        [i + 1, j + 1],
+        [i, j + 1],
+      ] as const;
+      if (corners.every(([a, b]) => highs[b]![a]! < unseen || isInside([xs[a]!, ys[b]!]))) continue;
+      const [sw, se, ne, nw] = corners.map(([a, b]) => b * xs.length + a) as [
+        number,
+        number,
+        number,
+        number,
+      ];
+      made.index.push(sw, se, ne, sw, ne, nw);
+    }
+  }
+  return geometryOf(made);
 }
 
 type Numbers = Record<"positions" | "normals" | "colours" | "uvs" | "index", number[]>;

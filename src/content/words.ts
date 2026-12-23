@@ -1,6 +1,6 @@
 /** The words of the city that are not about a person or a project: help, buttons and signs. */
 export const words = {
-  streets: { ring: "Ring road" },
+  streets: { ring: "Ring road", seaRoad: "Sea road", sea: "The sea" },
   help: {
     title: "How to move",
     keyboard: [
@@ -38,7 +38,7 @@ export const words = {
         ["A D or ← →", "Steer"],
         ["Shift", "Boost"],
         ["Space", "Brake, and drift in a bend"],
-        ["1 to 8", "The car takes you to a place"],
+        ["1 to 9", "The car takes you to a place"],
         ["H", "Horn"],
         ["E", "Get out"],
         ["Mouse, or J and L", "Look around. Click once to begin, Esc frees the mouse"],
@@ -95,6 +95,8 @@ export const words = {
     where: "Where to?",
     lake: "The lake",
     toLake: "the lake",
+    sea: "The sea",
+    toSea: "the sea",
     hand: "You drive. Or choose a place, and the car takes you there.",
     slows: "One moment",
     goes: "The car drives to",

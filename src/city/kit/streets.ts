@@ -21,6 +21,15 @@ import { CONSOLE, KERB } from "./collision.ts";
 import { bedsOf, gardenOf, strip } from "./garden.ts";
 import { groundOf } from "./layout.ts";
 import { arc, flatRect, frame, lane, scatter, type Frame } from "./flat.ts";
+import {
+  besideSeaRoad,
+  fromSea,
+  isAtSeaRoad,
+  onSeaRoad,
+  roomInside,
+  SEA_ROAD,
+  shoreline,
+} from "./coast.ts";
 import { STREET_SIZES, type Paving, type Place, type StreetObject } from "./land.ts";
 import { isMeadow, raised, rocks, softNormalAt } from "./terrain.ts";
 import { land } from "../data/land.ts";
@@ -249,18 +258,23 @@ function avenuePlace(district: District, { city, districts }: Ground, isFree: Fr
   const i = all.indexOf(district);
   const [leftOne, rightOne] = [all[(i + 1) % all.length]!, all.at(i - 1)!];
   const home = districts.find(({ id }) => id === "p")!;
-  const { ring } = words.streets;
+  const { ring, sea } = words.streets;
+  /** In the south, between two streets, the road to the sea begins. */
+  const toSea = (...both: District[]) => both.every(({ position: [x, y] }) => y < -Math.abs(x));
+  const [onLeft, onRight] = [toSea(district, leftOne), toSea(rightOne, district)];
   signpost(place, at(6, inner - 1.4), back(box.front), [
     ring,
     `↑  ${district.name}`,
     `←  ${leftOne.name}`,
     `→  ${rightOne.name}`,
+    ...(onLeft ? [`←  ${sea}`] : onRight ? [`→  ${sea}`] : []),
   ]);
   signpost(place, at(-6, outer + 1.4), box.front, [
     ring,
     `↑  ${home.name}`,
     `←  ${rightOne.name}`,
     `→  ${leftOne.name}`,
+    ...(onLeft ? [`→  ${sea}`] : onRight ? [`←  ${sea}`] : []),
   ]);
 
   const isOnRoad = (along: number, room: number) => along > inner - room && along < outer + room;
@@ -401,6 +415,11 @@ function squarePlace(district: District, { buildings, districts }: Ground): Plac
   return place;
 }
 
+/** The direction of the road to the sea. */
+const SOUTHWARD = -Math.PI / 2;
+/** Half the width of what cars drive on, and of the line in the middle of a road. */
+const [DRIVES, DASH] = [4, 0.12];
+
 /** The round road that joins the districts, with trees on its outer side. */
 function ringPlace({ city, districts }: Ground, isFree: Free): Place {
   const place: Place = { id: "ring", paving: [], objects: [], signs: [] };
@@ -409,11 +428,48 @@ function ringPlace({ city, districts }: Ground, isFree: Free): Place {
   const [inner, outer] = [radius - width / 2, radius + width / 2];
   const pave = (of: Paving["of"], pieces: Point[][]) => place.paving.push({ of, pieces });
   for (const { from, to } of gaps(districts)) {
-    const between = (r0: number, r1: number) =>
-      arc(r0, r1, beside(from, half, 1), beside(to, half, -1));
-    pave("light", [...between(inner, inner + 2), ...between(outer - 2, outer)]);
-    pave("road", [...between(inner + 2, radius - 0.12), ...between(radius + 0.12, outer - 2)]);
-    const middle = between(radius - 0.12, radius + 0.12);
+    // Here the road to the sea begins. All rings are cut where its edges and its line meet them.
+    const mouth = [SOUTHWARD, SOUTHWARD + Math.PI * 2].find((turn) => turn > from && turn < to);
+    const { half: wide } = SEA_ROAD;
+    const cuts = [
+      beside(from, half, 1),
+      ...(mouth === undefined
+        ? []
+        : [-wide, -DRIVES, -DASH, DASH, DRIVES, wide].map((aside) => beside(mouth, aside, 1))),
+      beside(to, half, -1),
+    ];
+    /** From one cut to the next, and whether that is where cars turn to the sea, or only its edge. */
+    const parts = cuts.slice(1).map((end, i) => ({
+      start: cuts[i]!,
+      end,
+      isMouth: i > 1 && i < cuts.length - 3,
+      isBeside: i > 0 && i < cuts.length - 2,
+    }));
+    const ringOf = (r0: number, r1: number, which = parts) =>
+      which.flatMap(({ start, end }) => arc(r0, r1, start, end));
+    const between = (r0: number, r1: number) => ringOf(r0, r1);
+    pave("light", between(inner, inner + 2));
+    pave(
+      "light",
+      ringOf(
+        outer - 2,
+        outer,
+        parts.filter(({ isMouth }) => !isMouth),
+      ),
+    );
+    pave(
+      "road",
+      ringOf(
+        outer - 2,
+        outer,
+        parts.filter(({ isMouth }) => isMouth),
+      ),
+    );
+    pave("road", [...between(inner + 2, radius - DASH), ...between(radius + DASH, outer - 2)]);
+    // The line in its middle ends before the crossing.
+    const line = (which: typeof parts) => ringOf(radius - DASH, radius + DASH, which);
+    const middle = line(parts.filter(({ isBeside }) => !isBeside));
+    pave("road", line(parts.filter(({ isBeside }) => isBeside)));
     pave(
       "mark",
       middle.filter((_, i) => i % 2 === 0),
@@ -571,7 +627,8 @@ function freeGround({ city, districts, buildings }: Ground): Free {
     return (
       !onRing &&
       far > city.plaza.radius + room &&
-      far < city.radius - room &&
+      roomInside(at) > room &&
+      !isAtSeaRoad(at, room) &&
       isMeadow(at, room) &&
       boxes.every((box) => distanceTo(box, at) > room + APRON)
     );
@@ -608,6 +665,8 @@ function fieldPlaces({ city, districts }: Ground, isFree: Free): Place[] {
     for (let i = 0; i < steps; i++) {
       const angle = from + ((to - from) * (i + 0.5)) / steps;
       const out: Point = [Math.cos(angle), Math.sin(angle)];
+      // In the south it goes on beside the road to the sea.
+      if (out[1] < 0 && Math.abs(out[0]) * EDGE_OF(city) < SIDE_OF_SEA) continue;
       place.objects.push(
         put("hedge", [out[0] * EDGE_OF(city), out[1] * EDGE_OF(city)], back(out), { size: long }),
       );
@@ -660,6 +719,225 @@ function lakePlace({ city }: Ground): Place {
   return place;
 }
 
+/** Where the border stands beside the road to the sea, to the west and to the east of its middle. */
+const SIDE_OF_SEA = land.sea.border.half + 2;
+
+/** Higher than a jump, and deeper than the sea. */
+const unseenWall = (at: Point, long: number, heading: number): Solid => ({
+  kind: "barrier",
+  at: { ...toWorld(at), y: -3 },
+  size: vec(long, 24, 1.8),
+  heading,
+  unseen: true,
+});
+
+/** The long road to the sea with the round place at its end, and the promenade. */
+function seaPlace({ districts }: Ground, isFree: Free): Place {
+  const { turn, promenade, joins } = land.sea;
+  const { half, from, to } = SEA_ROAD;
+  const place: Place = { id: "sea", paving: [], objects: [], signs: [] };
+  const pave = (of: Paving["of"], pieces: Point[][]) => place.paving.push({ of, pieces });
+  const { objects } = place;
+
+  type Edge = (r: number) => number;
+  const round = (r0: number, r1: number, a: Edge = () => 0, b: Edge = () => Math.PI * 2) =>
+    arc(r0, r1, a, b).map((piece) =>
+      piece.map(([x, y]): Point => [turn.at[0] + x, turn.at[1] + y]),
+    );
+  const rim = turn.radius - 2;
+  const north = Math.PI / 2;
+  /** The edge of the round place, where the road meets it: so far to both sides of its middle. */
+  const gate = (a: number, b: number) =>
+    round(rim, turn.radius, beside(north, a, 1), beside(north, b, 1));
+  /** From the round outer side of such pieces straight on to another line. */
+  const onTo = (pieces: Point[][], y: number) =>
+    pieces.map((piece): Point[] => {
+      const [, one, other] = piece as [Point, Point, Point, Point];
+      return [one, other, [other[0], y], [one[0], y]];
+    });
+
+  // Its first and its last edge are round, so they fit to the ring road and to the round place.
+  const rows = Math.round((to - from) / 3);
+  const south = (row: number, across: number) =>
+    row === 0 ? Math.sqrt(from ** 2 - across ** 2) : from + ((to - from) * row) / rows;
+  const along = (a: number, b: number) => [
+    ...Array.from({ length: rows - 1 }, (_, row): Point[] => [
+      besideSeaRoad(a, south(row, a)),
+      besideSeaRoad(b, south(row, b)),
+      besideSeaRoad(b, south(row + 1, b)),
+      besideSeaRoad(a, south(row + 1, a)),
+    ]),
+    ...onTo(gate(a, b), -south(rows - 1, 0)),
+  ];
+  pave("light", [...along(-half, -DRIVES), ...along(DRIVES, half)]);
+  pave("road", [...along(-DRIVES, -DASH), ...along(DASH, DRIVES)]);
+  const line = along(-DASH, DASH);
+  pave(
+    "mark",
+    line.filter((_, i) => i % 2),
+  );
+  pave(
+    "road",
+    line.filter((_, i) => i % 2 === 0),
+  );
+
+  // The round place: a bed in the middle, the way of the cars around it, and a light edge that opens to the road.
+  pave("bed", round(0, turn.bed - 0.6));
+  pave("light", round(turn.bed - 0.6, turn.bed));
+  pave("road", round(turn.bed, rim));
+  const beach = north + Math.PI;
+  const toBeach = round(rim, turn.radius, beside(beach, -joins, 1), beside(beach, joins, 1));
+  pave("road", [...gate(-DRIVES, -DASH), ...gate(-DASH, DASH), ...gate(DASH, DRIVES)]);
+  pave("light", [
+    ...gate(-half, -DRIVES),
+    ...gate(DRIVES, half),
+    ...round(rim, turn.radius, beside(north, half, 1), beside(beach, -joins, 1)),
+    ...toBeach,
+    ...round(rim, turn.radius, beside(beach, joins, 1), beside(north + Math.PI * 2, half, -1)),
+  ]);
+
+  // From it to the promenade, and the promenade with a dark edge toward the sand.
+  pave("light", onTo(toBeach, promenade.from));
+  const at = frame([0, 0], [0, 1]);
+  const whole = rect(-promenade.wide / 2, promenade.wide / 2, promenade.to, promenade.from);
+  const inner = rect(whole.x0 + 0.6, whole.x1 - 0.6, whole.z0 + 0.6, whole.z1);
+  pave("stone", [flatRect(at, inner)]);
+  pave(
+    "dark",
+    cutAll(whole, [inner]).map((area) => flatRect(at, area)),
+  );
+
+  // Benches look at the water, with lamps and beds behind them.
+  const toSea: Point = [0, -1];
+  for (let i = 0; i < 8; i++) {
+    const x = (i - 3.5) * 13;
+    objects.push(put("bench", [x, promenade.to + 1.7], toSea));
+    if (i % 2) objects.push(put("bin", [x + 2.3, promenade.to + 1.6], toSea));
+    if (i < 7) objects.push(put("lamp", [x + 6.5, promenade.from - 0.9]));
+    if (Math.abs(x) < joins + 4) continue;
+    const spot: Point = [x, promenade.from - 1.6];
+    objects.push(put("planter", spot), {
+      ...put("bush", spot),
+      at: { ...toWorld(spot), y: 0.4 },
+      size: 0.9,
+    });
+  }
+  const random = scatter(83);
+  for (let i = 0; i < 26; i++) {
+    const [x, y] = on(random);
+    const r = Math.sqrt(random()) * (turn.bed - 1.3);
+    const isBush = i < 4;
+    objects.push(
+      put(isBush ? "bush" : "grass", [turn.at[0] + x * r, turn.at[1] + y * r], on(random), {
+        size: isBush ? 1 : 1.05,
+      }),
+    );
+  }
+
+  // Trees and lamps beside the road. Behind its last rise nothing stands before the sea.
+  for (let i = 0, d = from + 14; d < to - 6; i++, d += STEP) {
+    const side = i % 2 ? 1 : -1;
+    objects.push(put("lamp", besideSeaRoad(side * (half + 0.9), d), onSeaRoad(d).ahead));
+    if (d > OPENS) continue;
+    for (const way of [-1, 1]) {
+      const spot = besideSeaRoad(way * (half + 4.2 + random() * 1.6), d + 5 + random() * 3);
+      if (!isFree(spot, 2.4)) continue;
+      objects.push(
+        put("tree", spot, on(random), { kind: way === side ? 2 : 1, size: 1 + random() * 0.35 }),
+      );
+    }
+  }
+
+  // Where it begins: the way to the sea, and for somebody who comes back the way to the districts.
+  const [west, east] = [-1, 1].map(
+    (side) =>
+      districts
+        .filter(({ square, position: [x] }) => square && x * side > 0)
+        .reduce((best, one) => (one.position[1] < best.position[1] ? one : best)).name,
+  );
+  const { ring, seaRoad, sea } = words.streets;
+  signpost(
+    place,
+    besideSeaRoad(-half - 1.6, from + 3.4),
+    [0, 1],
+    [seaRoad, `↑  ${sea}`],
+    // Ahead there is only grass: the road ends here.
+    [ring, `←  ${west}`, `→  ${east}`],
+  );
+  return place;
+}
+
+/** Metres to the south of the plaza: from here on the land beside the road is low, and the sea is seen. */
+const OPENS = land.sea.road.rise.at + 22;
+
+/** The meadow between the city and the sea, and the border: a hedge as far as the sand, then rocks into the water. */
+function shorePlace({ city }: Ground, isFree: Free): Place {
+  const { border } = land.sea;
+  const { from, to } = SEA_ROAD;
+  const place: Place = { id: "field-sea", paving: [], objects: [], signs: [], walls: [] };
+  const { objects } = place;
+  const random = scatter(47);
+  for (let group = 0; group < 46; group++) {
+    const [x, y] = [(random() - 0.5) * 2 * border.half, -(from + 6) - random() * (to - from)];
+    const kind = Math.floor(random() * 3);
+    for (let i = 0; i < 3; i++) {
+      const [dx, dy] = on(random);
+      const spread = 2 + random() * 6;
+      const spot: Point = [x + dx * spread, y + dy * spread];
+      const isBush = random() < 0.35 || -spot[1] > OPENS;
+      // Inside of the circle the field of the city goes on.
+      if (Math.hypot(...spot) < city.radius - 8 || !isFree(spot, 4)) continue;
+      objects.push(
+        put(isBush ? "bush" : "tree", spot, on(random), {
+          kind,
+          size: isBush ? 0.9 + random() * 0.6 : 1.05 + random() * 0.6,
+        }),
+      );
+    }
+  }
+  // Tall grass in groups where the meadow ends and the sand begins, and some low bushes behind it.
+  for (let group = 0; group < 74; group++) {
+    const x = (random() - 0.5) * 2 * (border.half - 3);
+    const y = shoreline(x) + 35 + random() * 12 + random() ** 2 * 26;
+    const bush: Point = [x, y + 2 + random() * 4];
+    if (group % 4 === 0 && y - shoreline(x) > 44 && isFree(bush, 1.6))
+      objects.push(put("bush", bush, on(random), { kind: 1, size: 0.75 + random() * 0.5 }));
+    for (let i = 0; i < 6; i++) {
+      const [dx, dy] = on(random);
+      const spread = 0.4 + random() * 1.9;
+      const spot: Point = [x + dx * spread * 1.5, y + dy * spread];
+      if (isAtSeaRoad(spot, 0.8)) continue;
+      objects.push(put("grass", spot, on(random), { size: 0.7 + random() * 0.65 }));
+    }
+  }
+
+  for (const side of [-1, 1]) {
+    const x = side * SIDE_OF_SEA;
+    const corner = -Math.sqrt(EDGE_OF(city) ** 2 - SIDE_OF_SEA ** 2);
+    const [start, end] = [corner + 3, shoreline(x) + 38];
+    const pieces = Math.ceil((start - end) / 6.5);
+    const long = (start - end) / pieces;
+    for (let i = 0; i < pieces; i++)
+      objects.push(put("hedge", [x, start - long * (i + 0.5)], [-side, 0], { size: long * 1.01 }));
+    // From the corner to the next piece of the round hedge.
+    const angle = Math.atan2(corner, x) + side * 0.014;
+    const out: Point = [Math.cos(angle), Math.sin(angle)];
+    objects.push(
+      put("hedge", [out[0] * EDGE_OF(city), out[1] * EDGE_OF(city)], back(out), { size: 7.6 }),
+    );
+    for (let y = end; fromSea([x, y]) > -9; y -= 1.5 + random() * 0.8)
+      objects.push(
+        put("rock", [x + side * random() * 1.6, y], on(random), {
+          size: 1.2 + random() * 1.3,
+          kind: Math.floor(random() * 3),
+        }),
+      );
+    place.walls!.push(unseenWall([x, (end + border.end) / 2], end - border.end + 6, Math.PI / 2));
+  }
+  place.walls!.push(unseenWall([0, border.end - 2], SIDE_OF_SEA * 2 + 4, 0));
+  return place;
+}
+
 /** What is planned for flat ground, on the real ground. */
 function onGround(place: Place): Place {
   return {
@@ -708,6 +986,8 @@ export function landOf(ground: Ground): Place[] {
     ringPlace(ground, isFree),
     ...fieldPlaces(ground, isFree),
     lakePlace(ground),
+    seaPlace(ground, isFree),
+    shorePlace(ground, isFree),
     aprons,
   ];
   return [
@@ -753,6 +1033,7 @@ function fountainSolids(at: Vec3): Solid[] {
 /** Everything on the ground that people bump into. The ground itself is not a solid: see `terrain.ts`. */
 export function landSolids(places: Place[]): Solid[] {
   return [
+    ...places.flatMap(({ walls = [] }) => walls),
     ...places.flatMap(({ objects }) =>
       objects.flatMap(({ role, at, heading, size = 1 }): Solid[] => {
         const { width, depth, height, stops } = STREET_SIZES[role];

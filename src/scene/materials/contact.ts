@@ -3,10 +3,11 @@ import { STREET_SIZES, type Place } from "@/city/kit/land";
 import { heightAt } from "@/city/kit/terrain";
 import type { PlacedBuilding } from "@/sim/levels/level";
 
-/** Metres to each side of the middle of the city, and points on each side of the picture. */
-const REACH = 288;
-const SIZE = 2048;
-const POINT = SIZE / (REACH * 2);
+/** What the picture shows, in metres from the middle of the city: to the south it goes on to the sea. */
+const AREA = { west: -288, north: -288, east: 288, south: 544 };
+const WIDE = 2048;
+const POINT = WIDE / (AREA.east - AREA.west);
+const HIGH = Math.round((AREA.south - AREA.north) * POINT);
 
 /**
  * Seen from above: how much of the sky each place on the ground sees. Buildings stand in a wide soft shade and in a
@@ -14,13 +15,14 @@ const POINT = SIZE / (REACH * 2);
  */
 export function contactPicture(places: Place[], buildings: PlacedBuilding[]) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = SIZE;
+  canvas.width = WIDE;
+  canvas.height = HIGH;
   const paint = canvas.getContext("2d", { willReadFrequently: true })!;
   paint.fillStyle = "#fff";
-  paint.fillRect(0, 0, SIZE, SIZE);
+  paint.fillRect(0, 0, WIDE, HIGH);
 
   /** Only the soft edge of a shape is wanted, so the shape itself is far outside of the picture. */
-  const away = SIZE * 2;
+  const away = WIDE * 2;
   const shade = (soft: number, dark: number, draw: () => void) => {
     paint.shadowColor = `rgb(0 0 0 / ${dark})`;
     paint.shadowBlur = soft * 2 * POINT;
@@ -29,7 +31,7 @@ export function contactPicture(places: Place[], buildings: PlacedBuilding[]) {
   };
   const at = (x: number, z: number, turn: number, draw: () => void) => {
     paint.save();
-    paint.translate((x + REACH) * POINT - away, (z + REACH) * POINT);
+    paint.translate((x - AREA.west) * POINT - away, (z - AREA.north) * POINT);
     paint.rotate(turn);
     paint.scale(POINT, POINT);
     draw();
@@ -71,13 +73,13 @@ export function contactPicture(places: Place[], buildings: PlacedBuilding[]) {
     });
   }
 
-  const { data } = paint.getImageData(0, 0, SIZE, SIZE);
-  const open = new Uint8Array(SIZE * SIZE);
+  const { data } = paint.getImageData(0, 0, WIDE, HIGH);
+  const open = new Uint8Array(WIDE * HIGH);
   for (let i = 0; i < open.length; i++) open[i] = data[i * 4]!;
-  const texture = new DataTexture(open, SIZE, SIZE, RedFormat);
+  const texture = new DataTexture(open, WIDE, HIGH, RedFormat);
   texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
   texture.generateMipmaps = true;
   texture.needsUpdate = true;
-  return { texture, reach: REACH };
+  return { texture, area: AREA };
 }

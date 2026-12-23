@@ -1,4 +1,5 @@
 import { createBlocks, type Blocks } from "@/sim/car/blocks";
+import { BOOST, createBoost } from "@/sim/car/boost";
 import { CAR, createCarBody, DRIFT, NO_PEDALS, PACE, ROUND, type Pedals } from "@/sim/car/body";
 import { STEP } from "@/sim/loop";
 import type { StopId } from "@/city/kit/roads";
@@ -198,24 +199,34 @@ describe("driving", () => {
     return { game, body: cars.mine!.body };
   }
 
-  it("goes much faster with a boost, until the store is empty, and then fills it again", async () => {
+  it("goes much faster with a boost", async () => {
     const { game, body } = await onTheStreet();
-    let [fastest, times] = [0, 0];
-    let was = false;
-    hold(game, { y: 1, run: true }, 4.2, () => {
-      fastest = Math.max(fastest, body.speed);
-      if (body.boost.on && !was) times += 1;
-      was = body.boost.on;
-    });
+    let fastest = 0;
+    hold(game, { y: 1, run: true }, 4, () => (fastest = Math.max(fastest, body.speed)));
     expect(fastest).toBeGreaterThan(PACE.fast + 3);
     expect(fastest).toBeLessThanOrEqual(PACE.boost);
-    // The key was held all the time: it ran empty once, and did not begin again and again.
+    expect(body.boost.left).toBeLessThan(0.6);
+  });
+
+  it("has a boost for eight seconds, and then fills it again", () => {
+    const boost = createBoost();
+    const step = (wants: boolean, seconds: number) => {
+      let [burns, times] = [0, 0];
+      for (let i = 0; i < seconds / STEP; i++) {
+        const was = boost.on;
+        boost.step(wants, false);
+        if (boost.on) burns += STEP;
+        if (boost.on && !was) times += 1;
+      }
+      return { burns, times };
+    };
+    // The key is held all the time: it runs empty once, and does not begin again and again.
+    const { burns, times } = step(true, BOOST.lasts + 5);
+    expect(burns).toBeCloseTo(8, 1);
     expect(times).toBe(1);
-    expect(body.boost.on).toBe(false);
-    const { left } = body.boost;
-    expect(left).toBeLessThan(0.15);
-    hold(game, {}, 3);
-    expect(body.boost.left).toBeGreaterThan(left + 0.2);
+    const { left } = boost;
+    step(false, 3);
+    expect(boost.left).toBeCloseTo(left + 3 / BOOST.fills, 1);
   });
 
   it("stops on its line with the handbrake", async () => {
@@ -241,11 +252,13 @@ describe("driving", () => {
     expect(body.speed).toBeLessThan(0.4);
   });
 
-  it.each([1, 2, 3, 4])(
+  it.each([1, 2, 3, 4, 5, 6])(
     "never ends inside something, in the water or without a way out (driver %i)",
     async (seed) => {
       const random = randomFrom(seed * 77);
-      const { game, cars } = await inCar(level.traffic!.roads.parking[seed]!.id);
+      // Two of them begin at the sea.
+      const id = seed > 4 ? "sea" : level.traffic!.roads.parking[seed]!.id;
+      const { game, cars } = await inCar(id);
       for (let round = 0; round < 26; round++) {
         const wish = {
           x: Math.sign(random() - 0.5) * Number(random() < 0.55),
@@ -339,7 +352,7 @@ describe("a drift", () => {
 
   it("needs speed: a slow car with the handbrake only stops", () => {
     const { body, keep } = onOpenGround();
-    keep({ gas: 0 }, 5);
+    keep({ gas: 0 }, 8);
     expect(body.speed).toBeLessThan(DRIFT.from);
     keep({ gas: 0, steer: 1, hand: true }, 0.6);
     expect(body.speed).toBe(0);
@@ -356,7 +369,7 @@ describe("a car that drives by itself", () => {
   const stops = level.traffic!.roads.stops.map(({ id }) => id);
 
   it.each([
-    ["p", ["a", "lake", "e"]],
+    ["p", ["a", "lake", "e", "sea", "p"]],
     ["f", ["d", "p", "b", "c", "f"]],
   ] as [string, StopId[]][])("brings the visitor from %s to %s", async (from, goals) => {
     const { game, cars } = await inCar(from);
@@ -369,7 +382,7 @@ describe("a car that drives by itself", () => {
         hold(game, {}, 0.1, () => {
           const { at, speed } = cars.mine!.body;
           // It never jumps.
-          expect(groundDistance(at, last.at)).toBeLessThan(0.45);
+          expect(groundDistance(at, last.at)).toBeLessThan(0.5);
           last = { at, speed };
         });
         expectClean(game, goal);

@@ -30,6 +30,7 @@ holds the decisions and the systems. Facts come from [`.agents/knowledge/`](../k
 | Item | Value |
 |---|---|
 | City width | About 540 m; plaza radius 45 m, ring road at 130 m, district centres at 190 m |
+| Sea | The shore is 457 m south of the plaza. The road to it is about 260 m long, the promenade 104 m wide, and visitors can swim 67 m out |
 | Buildings | 24, each explorable |
 | Floors | 82, of which 24 are receptions or showrooms |
 | Rooms | 89, one of them outdoors: the test track |
@@ -57,6 +58,10 @@ District centres, in metres from the plaza (x to the east, y to the north):
 Neighbouring centres are 190 m apart, about half a minute at a run. Each district has a small square with its buildings
 around it, a wide street to the plaza, and the ring road to its neighbours. The landmark stands at the end of the street, so
 it is what a visitor sees first.
+
+**The sea** lies in the south. Its road leaves the ring road between D and E, with signs at both crossings beside it. Nothing is
+explained there: a round place where a car waits, a promenade with benches that look at the water, a beach, and a bay between two
+capes. Hedges, rocks and buoys show where the land of the city ends. In a car it is the ninth place to choose.
 
 ---
 

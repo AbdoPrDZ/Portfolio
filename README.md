@@ -11,6 +11,7 @@ floor and explains the projects. Who prefers normal pages finds the same content
 | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | ![A waterfall that falls into a lake between green hills](docs/pictures/lake.webp)                                 | ![A large screen that shows how a module is installed into an empty database](docs/pictures/exhibit.webp) |
 | ![The test track for the model of an autonomous car, with walls that can be placed](docs/pictures/test-track.webp) | ![The plaza at night, with the lit fountain and street lamps](docs/pictures/night.webp)                   |
+| ![The bay at sunset: a round place with a car, a promenade with lamps, a beach and waves](docs/pictures/sea.webp)  | ![The ERP & Odoo Tower with its glass hall, stone, wood and bronze](docs/pictures/tower.webp)             |
 
 ## State
 
@@ -29,7 +30,7 @@ in the [changelog](CHANGELOG.md).
 - Stairs and elevators in every building, a guide that lights the way to any room and calls the elevator, and exhibits that can be used, such as a test track for a self-driving model car.
 - A robot in each building, with subtitles, a voice and a menu. It says written lines only, never live AI.
 - The sun stands where it is at the visitor's local time. Every hour of the day can be chosen.
-- Hills, a fountain, a lake with a waterfall, cars to drive, drones to fly, and robots who live in the city.
+- Hills, a fountain, a lake with a waterfall, a long road to the sea with a promenade and a beach, cars to drive, drones to fly, and robots who live in the city.
 - Real sounds, only after the visitor's first action.
 - Everything works with the keyboard alone, with sound off and with reduced motion.
 - No tracking, no account, no camera, no microphone, and no server that stores anything about visitors.
@@ -79,7 +80,7 @@ through Nginx instead of exposing that port publicly.
 | C                 |                                                       |                              | Down                       |
 | E                 | Use what is in front of you                           | Get out                      | Take the goggles off       |
 | T                 | Talk to the robot                                     |                              |                            |
-| 1 to 8            |                                                       | The car takes you to a place |                            |
+| 1 to 9            |                                                       | The car takes you to a place |                            |
 | H                 |                                                       | Horn                         |                            |
 | Mouse, or J and L | Look around. Click once to begin, Esc frees the mouse | The same                     | Turn, and look up and down |
 | V                 | See through your own eyes, or from behind             | From the driver's seat       | From behind the drone      |

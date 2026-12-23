@@ -47,15 +47,18 @@ const [TAIL, , , NOSE] = ROUNDS;
 /** The wheels turn so far to a side. */
 export const MOST = (37 * Math.PI) / 180;
 
-/** Metres per second. The last two are those with a boost, on the road and on grass. */
-export const PACE = { drive: 25, fast: 28, grass: 17, back: 8, boost: 36, rough: 24 };
+/**
+ * Metres per second: 122 km/h, and 187 with a boost. The last two of them are on the road and on grass. The owner chose
+ * them, first 90 and 130, and then faster.
+ */
+export const PACE = { drive: 34, fast: 38, grass: 23, back: 10, boost: 52, rough: 33 };
 /** For each second. A real car is slower, and feels heavy in the hands of somebody with a keyboard. */
-const PUSH = { gas: 14, boost: 21, brake: 21, roll: 3.2, stop: 25, slows: 6 };
+const PUSH = { gas: 18, boost: 30, brake: 28, roll: 3.4, stop: 33, slows: 8 };
 /**
  * To the side, in a bend: at speed the wheels turn less, so nobody loses the road by pressing a key. From `from` to
  * `to` metres per second the air presses the car on the road, and it holds better.
  */
-const GRIP = { least: 17, most: 28, from: 15, to: 34 };
+const GRIP = { least: 17, most: 38, from: 15, to: 50 };
 /** How fast the wheels go to where the driver wants them, and back. */
 const HANDS = { turns: 12, back: 15 };
 /**
@@ -72,7 +75,7 @@ export const DRIFT = {
   straightens: 2.6,
   quick: 7.5,
   /** How the wheels pull it into the new direction: on the road, with the handbrake, and on grass. */
-  side: { road: 20, hand: 14, grass: 12 },
+  side: { road: 26, hand: 14, grass: 12 },
   /** The nose never looks further away than this, so nobody spins around. */
   most: 0.95,
   /** Below this the wheels hold again. */

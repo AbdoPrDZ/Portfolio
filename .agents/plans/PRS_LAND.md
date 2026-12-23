@@ -456,6 +456,8 @@ Files: `src/scene/skins/final.ts`, `src/scene/materials/`, `src/city/kit/` (`mod
 - 19.1i Sounds of moving robots (decision 40): `src/sound/joints.ts`.
 - 19.1j A second speed with light, a slide and a long jump (decisions 41, 42): `src/sim/player/gear.ts`, `src/scene/player/legs.ts`, `trail.ts`,
   `skid.ts`.
+- 19.1k Faster cars with a longer boost and streaks of light (decision 43): `src/sim/car/body.ts`, `boost.ts`, `src/scene/car/streaks.ts`.
+- 19.1l The sea and the road to it (decision 44): `src/city/kit/coast.ts`, `terrain.ts`, `streets.ts`, `roads.ts`, `src/scene/water/`.
 - 19.2 Asset pipeline: compressed models and textures, several detail levels, a licence record for each file.
 - 19.3 Quality levels that adapt to the computer.
 - 19.4 Compare with the approved look, side by side.

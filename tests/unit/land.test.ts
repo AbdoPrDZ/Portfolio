@@ -1,10 +1,12 @@
 import { buildings } from "@/city/data/buildings/index";
 import { city } from "@/city/data/city";
 import { districts } from "@/city/data/districts";
+import { land } from "@/city/data/land";
 import { plaza } from "@/city/data/plaza";
+import { isAtSeaRoad, roomInside, SEA_ROAD, shoreline } from "@/city/kit/coast";
 import { flatRect, frame, scatter } from "@/city/kit/flat";
 import { STREET_SIZES, type Place } from "@/city/kit/land";
-import { ground, heightAt } from "@/city/kit/terrain";
+import { ground, heightAt, waterAt } from "@/city/kit/terrain";
 import { EDGE_OF, landOf, landSolids, WAY } from "@/city/kit/streets";
 import { marksOn, wayTo } from "@/city/kit/ways";
 import {
@@ -68,11 +70,18 @@ describe.each([
   const places = landOf({ city, districts, buildings: standing });
   const pieces = piecesOf(places);
   const random = scatter(1);
-  const spots = Array.from({ length: 60_000 }, (): Point => {
-    const r = Math.sqrt(random()) * 270;
-    const angle = random() * Math.PI * 2;
-    return [Math.cos(angle) * r, Math.sin(angle) * r];
-  });
+  const spots = [
+    ...Array.from({ length: 60_000 }, (): Point => {
+      const r = Math.sqrt(random()) * 270;
+      const angle = random() * Math.PI * 2;
+      return [Math.cos(angle) * r, Math.sin(angle) * r];
+    }),
+    // The road to the sea, and where it ends.
+    ...Array.from({ length: 30_000 }, (): Point => [
+      (random() - 0.5) * 120,
+      -SEA_ROAD.from + 14 - random() * (SEA_ROAD.to - SEA_ROAD.from + 62),
+    ]),
+  ];
 
   it("has no two pieces in the same place", () => {
     const double = spots.flatMap((at) => {
@@ -85,7 +94,7 @@ describe.each([
     expect(double).toEqual([]);
   });
 
-  it("has no hole in the plaza, the streets, the squares and the ring road", () => {
+  it("has no hole in the plaza, the streets, the squares and the ring road, and none on the way to the sea", () => {
     const boxes = districts.flatMap((one) =>
       [squareBox(one), avenueBox(one, city)].flatMap((box) => box ?? []),
     );
@@ -94,7 +103,8 @@ describe.each([
       return (
         (far > plaza.fountain.radius && far < city.plaza.radius - 0.02) ||
         Math.abs(far - city.ring.radius) < city.ring.width / 2 - 0.02 ||
-        boxes.some((box) => distanceTo(box, at) === 0)
+        boxes.some((box) => distanceTo(box, at) === 0) ||
+        (isAtSeaRoad(at, -0.02) && Math.hypot(...at) > SEA_ROAD.from + 0.02)
       );
     };
     // Round edges have straight sides: up to 3 cm are missing at the outside of a ring.
@@ -213,7 +223,7 @@ describe("the skyline", () => {
     }
   });
 
-  it("leaves no direction without buildings or mountains", () => {
+  it("leaves no direction without buildings, mountains or the sea", () => {
     const parts = 36;
     const partOf = (x: number, y: number) =>
       Math.floor(((Math.atan2(y, x) / Math.PI + 1) / 2) * parts) % parts;
@@ -221,7 +231,7 @@ describe("the skyline", () => {
     for (let i = 0; i < 720; i++) {
       const angle = (i / 720) * Math.PI * 2;
       const [x, y] = [Math.cos(angle) * 420, Math.sin(angle) * 420];
-      if (heightAt([x, y]) > 10) seen.add(partOf(x, y));
+      if (heightAt([x, y]) > 10 || waterAt([x * 1.43, y * 1.43]) > 1) seen.add(partOf(x, y));
     }
     expect(seen.size).toBe(parts);
   });
@@ -266,12 +276,55 @@ describe("the ground under the feet", () => {
 });
 
 describe("the edge of the city", () => {
+  /** Metres to both sides of the middle: here the border goes on beside the road to the sea. */
+  const SIDE = land.sea.border.half + 2;
+
+  it(
+    "goes on to the sea and into the water, and stops everybody there too",
+    {
+      timeout: 60_000,
+    },
+    async () => {
+      const game = await play(cityLevel(() => false));
+      const { half, end } = land.sea.border;
+      const tries: { from: Point; to: Point }[] = [
+        ...[-1, 1].flatMap((side) =>
+          Array.from({ length: 21 }, (_, i): { from: Point; to: Point } => {
+            const y = -262 - i * 12.8;
+            return { from: [side * (half - 3), y], to: [side * 400, y] };
+          }),
+        ),
+        ...[-80, -30, 25, 86].map((x): { from: Point; to: Point } => ({
+          from: [x, end + 4],
+          to: [x, -900],
+        })),
+      ];
+      let swam = 0;
+      for (const { from, to } of tries) {
+        const start = vec(from[0], heightAt(from) + 0.02, -from[1]);
+        game.teleport({ at: start, heading: headingTo(start, vec(to[0], 0, -to[1])) });
+        for (const x of [0, 0.7, -0.7]) {
+          hold(game, { x, y: 1, run: true, jump: true }, 1.2, () => {
+            const at = feet(game);
+            expect(roomInside([at.x, -at.z]), `from ${from}`).toBeGreaterThan(-3);
+            expect(at.y - heightAt([at.x, -at.z])).toBeGreaterThan(-0.01);
+            if (waterAt([at.x, -at.z]) > 1.5) swam++;
+          });
+        }
+      }
+      expect(swam).toBeGreaterThan(100);
+      expect(shoreline(0)).toBeGreaterThan(end + 50);
+    },
+  );
+
   it("stops everybody, in every direction, on solid ground", { timeout: 60_000 }, async () => {
     const level = cityLevel(() => false);
     const game = await play(level);
     const edge = EDGE_OF(city);
     for (let i = 0; i < 48; i++) {
       const angle = (i / 48) * Math.PI * 2 + 0.03;
+      // Here the way to the sea is open.
+      if (Math.sin(angle) > 0 && Math.abs(Math.cos(angle)) * edge < SIDE + 6) continue;
       const start = vec(Math.cos(angle) * (edge - 5), 0.02, Math.sin(angle) * (edge - 5));
       const out = vec(start.x * 2, 0, start.z * 2);
       game.teleport({ at: start, heading: headingTo(start, out) });
@@ -296,9 +349,16 @@ describe("the edge of the city", () => {
     const turned = hedges
       .map(({ at, size }) => ({ angle: Math.atan2(at.z, at.x), long: size.x, at }))
       .sort((a, b) => a.angle - b.angle);
+    let open = 0;
     turned.forEach(({ long, at }, i) => {
       const next = turned[(i + 1) % turned.length]!;
+      // Between the two ends at the beach is the sea. There rocks go on, and in the water it is not seen.
+      if (at.z > 380 && next.at.z > 380 && at.x * next.at.x < 0) {
+        open++;
+        return;
+      }
       expect(Math.hypot(at.x - next.at.x, at.z - next.at.z)).toBeLessThan((long + next.long) / 2);
     });
+    expect(open).toBe(1);
   });
 });

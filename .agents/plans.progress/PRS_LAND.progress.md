@@ -12,7 +12,7 @@ goes from phase to phase without waiting. Real reasons to stop: the choice of a 
 publishing, or something only the owner knows. What the owner should look at is collected under "Waiting on the user".
 
 **Since 2026-12-23 phases 18 and 19 come before phase 13.** The owner asked for a new look in one finished place first
-(blueprint, decisions 30 to 37). No other building is redesigned before they approve it.
+(blueprint, decisions 30 to 44). No other building is redesigned before they approve it.
 
 **Version 0.1.0** was made on 2026-12-23 at the wish of the owner: readme, changelog, commit and the tag `v0.1.0`. The owner
 made the public repository `AbdoPrDZ/Portfolio` on the same day, pushed the version, and put the site online with Docker.
@@ -728,20 +728,22 @@ None yet.
 ## Phase 19: The reference place
 
 - [ ] 19.1 Bring one place to final quality: the square of Enterprise Systems, and the ERP & Odoo Tower with its form, its entrance and all of its rooms.
-- [ ] 19.1a A way to every floor and room: a list, lights on the floor, and an elevator that goes there by itself.
+- [x] 19.1a A way to every floor and room: a list, lights on the floor, and an elevator that goes there by itself.
 - [ ] 19.1b One project exhibition (J-ERP): introduction, stack, architecture, pictures, links to GitHub and a demo.
-- [ ] 19.1c A small interface that shows only what is needed.
-- [ ] 19.1d People, seats, car doors, lights and the view through the own eyes, as the owner asked while looking at it.
-- [ ] 19.1e Drones over the city, and one to fly with goggles and a remote (decision 36): `src/sim/drone/`, `src/scene/drone/`.
-- [ ] 19.1f A new body for the guides (decision 37): `src/scene/robot/body.ts`.
-- [ ] 19.1g Two bodies for the visitor and the inhabitants (decision 38): `src/scene/people/person.ts`.
-- [ ] 19.1h Better movements of the visitor (decision 39): `src/scene/player/manner.ts`, `scripts/lib/stand.ts`.
-- [ ] 19.1i Sounds of moving robots (decision 40): `src/sound/joints.ts`.
-- [ ] 19.1j A second speed with light, a slide and a long jump (decisions 41, 42): `src/sim/player/gear.ts`, `src/scene/player/legs.ts`, `trail.ts`,
+- [x] 19.1c A small interface that shows only what is needed.
+- [x] 19.1d People, seats, car doors, lights and the view through the own eyes, as the owner asked while looking at it.
+- [x] 19.1e Drones over the city, and one to fly with goggles and a remote (decision 36): `src/sim/drone/`, `src/scene/drone/`.
+- [x] 19.1f A new body for the guides (decision 37): `src/scene/robot/body.ts`.
+- [x] 19.1g Two bodies for the visitor and the inhabitants (decision 38): `src/scene/people/person.ts`.
+- [x] 19.1h Better movements of the visitor (decision 39): `src/scene/player/manner.ts`, `scripts/lib/stand.ts`.
+- [x] 19.1i Sounds of moving robots (decision 40): `src/sound/joints.ts`.
+- [x] 19.1j A second speed with light, a slide and a long jump (decisions 41, 42): `src/sim/player/gear.ts`, `src/scene/player/legs.ts`, `trail.ts`,
   `skid.ts`.
+- [x] 19.1k Faster cars with a longer boost and streaks of light (decision 43): `src/sim/car/body.ts`, `boost.ts`, `src/scene/car/streaks.ts`.
+- [x] 19.1l The sea and the road to it (decision 44): `src/city/kit/coast.ts`, `terrain.ts`, `streets.ts`, `roads.ts`, `src/scene/water/`.
 - [ ] 19.2 Asset pipeline: compressed models and textures, several detail levels, a licence record for each file.
 - [ ] 19.3 Quality levels that adapt to the computer.
-- [ ] 19.4 Compare with the approved look, side by side.
+- [x] 19.4 Compare with the approved look, side by side.
 - [ ] Tests: `measure` within the full desktop budget; no layout or collision change against phase 9; pictures kept as a reference for later comparison.
 - [ ] Done when: the owner says "this is it", and the targets are met with everything switched on.
 - [ ] The plan's "Every phase" checks
@@ -777,30 +779,41 @@ None yet.
 - **Second speed** (19.1j): 21 m/s, against 8.6 m/s at a run. Glowing legs, a light on the ground, seven streaks and their reflection
   (one more draw call, only while somebody is that fast), a slide of about 11 m to a stop, and a long jump. Sounds for the soles, the air and
   the jump. On a touch screen there is a button for it. In buildings and elevators nobody gets faster than a run.
+- **Faster cars** (19.1k): 122 km/h instead of 90, and 187 instead of 130 with the boost, which lasts 8 seconds instead of 3.2. In a bend the car
+  holds better at high speed, and a drift still turns 1.4 times as tight as the wheels alone. A car that drives by itself goes up to 29 m/s. The
+  streaks of light (`src/scene/trail.ts`) are the same thing as those of the visitor.
+- **The sea** (19.1l): a road of about 260 m with trees and lamps, a last rise, a round place with a waiting car, a promenade of 104 m with eight benches,
+  dunes, a beach, a bay between two capes, waves that break, and 20 buoys that swing and shine at night. The ground is now one circle and a strip of
+  180 m, for people, cars, drones and inhabitants (`src/city/kit/coast.ts`). The surf is the sound of the lake, louder and in long waves:
+  no new file, and nobody has listened to it yet. The model of the city in the pavilion does not show the sea.
 - Found on the way: steps were silent through the own eyes, because a hidden figure did not move. Repaired.
 - **Browser tests** run with 4 pages at once instead of 6, and wait longer. Six 3D pages on this graphics chip make the city about four times
   slower, and a test then looked for an open door before the door had its time.
 - 19.2 and 19.3 are only begun: compressed pictures, two levels of detail and a licence record exist, and the sharpness adapts to the
   computer. Quality levels to choose from do not exist yet.
 - **Compared** (19.4): the same 23 views before and after. No layout or collision change: the 200 automatic visits pass.
+- **Checks with the sea**: all unit tests, 200 automatic visits, 52 browser tests, both builds, types, lint, format and names. One browser test
+  looked for an old help text and was corrected.
 - Found while measuring: a key press that belongs to no element broke the panel of the clock. Repaired in `TimeOfDay.tsx`.
 
-**Speed**, on the computer of the owner (Intel UHD 630, 1920 x 1080), while another browser of the owner used 6 to 14 % of the graphics chip:
+**Speed**, on the computer of the owner (Intel UHD 630, 1920 x 1080), with the new bodies, the faster cars and the sea:
 
 | What | City | Tower | Interim limit | Full limit (phase 19) |
 |---|---|---|---|---|
-| Draw calls, at most | 125 | 178 | 140 | 200 |
-| Triangles, at most | 711k | 866k | 700k | 1M |
-| Typical picture | 15.0 ms | 20.5 ms | 12.5 ms | |
-| Busiest place | 18.8 ms | 25.7 ms | 16.67 ms | 60 pictures a second |
+| Draw calls, at most | 135 | 174 | 140 | 200 |
+| Triangles, at most | 772k | 885k | 700k | 1M |
+| Typical picture | 12.2 ms | 17.2 ms | 12.5 ms | |
+| Busiest place | 15.2 ms | 21.1 ms | 16.67 ms | 60 pictures a second |
 | Programs that come late | 0 | 0 | 0 | 0 |
-| Download before walking | 4.9 MB | 4.9 MB | 10 MB | 15 MB |
+| Download before walking | 4.8 MB | 4.8 MB | 10 MB | 15 MB |
 | Download for floors on the way | 0 | 1.5 MB | 3.5 MB | 5 MB |
-| Memory after ten rounds | +7.0 % | +7.0 % | +10 % | |
+| Memory after ten rounds | +7.4 % | +6.5 % | +10 % | |
 
-- **The times miss their limit.** Counts, downloads and late programs are inside the full budget of this phase.
-- With the screen's own rhythm, as for a visitor, it is 54 to 57 pictures a second in full sharpness: street 56.6, door 56.4, hall 55.6,
-  J-ERP room 54.2. On the way, 6 % of the pictures in the city and 10 % in the tower come one step late.
+- **The city keeps all its times. The tower misses them**: its rooms with stone, wood and glass need 17 to 21 ms. Counts, downloads and late
+  programs are inside the full budget of this phase. The triangles are over the interim limit.
+- With the screen's own rhythm, as for a visitor, 6 of 3,258 pictures came late in the city, and 58 of 3,560 in the tower. An earlier round, while
+  another browser was open, gave 15.0 and 20.5 ms, and up to 10 % late pictures.
+- The page needs 3.8 to 4.1 seconds until somebody can walk. With the old look it was 2.8 to 3.1, measured in turns.
 - Old and new in turns on the same day: hall 19.4 and 22.1 ms, J-ERP room 15.1 and 19.6, door 13.0 and 17.7, walking 13.3 and 15.8, street 14.4
   and 16.4. So the new look costs 2 to 5 ms.
 - Tried and not taken: less texture filtering (no difference) and no smooth edges (up to 3 ms, but it looks worse).
@@ -1058,6 +1071,10 @@ None yet.
 | 2026-12-23 | 19 | Shift can still be held for a run. A short press stays, and the second one is the second speed | Decision 41. Who knows other games holds it, and nothing they know breaks |
 | 2026-12-23 | 19 | The light of the legs uses the place of the car's tail lights in the shader | Nobody has both at once. A new lamp would make every material be prepared again |
 | 2026-12-23 | 19 | The slide and the long jump are poses made in code | The library has a slide on the ground for an action game, and its long jump belongs to another skeleton |
+| 2026-12-23 | 19 | The cars got faster again: 122 and 187 km/h, and a boost of 8 seconds | Asked by the owner. Their tests got new limits where the old ones only described the old speed |
+| 2026-12-23 | 19, 22 | The sea is in the south, and the city is a circle and a strip | Asked by the owner. In the north is the lake, and in the south the land is lowest and no district is in the way |
+| 2026-12-23 | 19 | In the water an unseen wall ends the city, shown by buoys | A hedge cannot stand in the sea, and nobody may swim for minutes to nowhere |
+| 2026-12-23 | 19 | The surf uses the sound of the lake | A second recording would only repeat it. Its long waves are made by the volume |
 
 ## Waiting on the user
 
@@ -1085,6 +1102,7 @@ None yet.
 | Play with the car on the test track of the Robotics Workshop: is it fun, and clear without help? | Fine-tuning at any time | It stays as it is |
 | The repository is public and pushed, with `.agents/knowledge/` in it (profile, open questions, conflicts between the CVs). Is that what you want? | Nothing now | It stays as it is |
 | **Walk from the street to the ERP & Odoo Tower and through all its floors. Is this the look of the whole city?** | "Done when" of phases 18 and 19, and every other building | Nothing else is redesigned |
+| Drive to the sea, walk on the beach and swim out: is it what you wanted? Does the surf sound right? | Fine-tuning at any time | It stays as it is |
 | Fly the drone from the plaza: speed, height, turning. Does it feel right? | Fine-tuning at any time | The values stay as they are |
 | Pictures of J-ERP, or a yes to run it on this computer and take them | The picture places of the project exhibition | They show drawings made from its code |
 | The address of a live demo, if a project has one | The demo link in its exhibition | No link is shown |

@@ -11,6 +11,7 @@ import {
 } from "three";
 import { hills, NOISE } from "@/scene/sky/noise";
 import { air, OPEN_LIGHT } from "@/scene/sky/air";
+import { WASH } from "./shapes";
 
 // All water of the city: what lies still or flows, what falls, and the spray in the air. It has no lamps of its
 // own in the scene: it reads the sun, the sky and the shadows from `air`.
@@ -71,8 +72,10 @@ const shared = () => ({
  * Water that lies or flows. Its points say with `water` how deep it is, how much foam there is, how much of the
  * land it mirrors, and how much it is lit from below at night. `flow` is where it goes, in metres a second.
  */
-const still = (uniforms: ReturnType<typeof shared>) =>
+const still = (uniforms: ReturnType<typeof shared>, isSea = false) =>
   new ShaderMaterial({
+    name: isSea ? "sea" : "still",
+    defines: isSea ? { SEA: 1 } : {},
     transparent: true,
     depthWrite: false,
     uniforms,
@@ -100,7 +103,30 @@ const still = (uniforms: ReturnType<typeof shared>) =>
         vec3 middle = texture2D(uWaves, at * 0.13 + vec2(-0.019, 0.015) * uTime).rgb;
         vec3 small = texture2D(uWaves, at * 0.41 + vec2(0.05, -0.037) * uTime).rgb;
         vec2 lean = (large.xy - 0.5) * 0.5 + (middle.xy - 0.5) * 0.7 + (small.xy - 0.5) * 0.8;
+        #ifdef SEA
+        // Long waves from far out, in two directions that never meet in the same way again. Calm and rough places
+        // go over the water, so nobody sees that the picture repeats.
+        vec2 turned = mat2(0.829, 0.559, -0.559, 0.829) * at;
+        vec3 swell = texture2D(uWaves, turned * 0.0107 + vec2(0.004, 0.0062) * uTime).rgb;
+        vec3 roll = texture2D(uWaves, turned.yx * 0.0263 + vec2(-0.007, 0.009) * uTime).rgb;
+        float rough = texture2D(uWaves, at * 0.0019 + vec2(0.0011, 0.0004) * uTime).b;
+        lean = lean * 0.55 * (0.35 + 1.3 * rough) + (swell.xy - 0.5) * 0.75 + (roll.xy - 0.5) * 0.6;
+        lean *= 0.36 / (1.0 + away * 0.0045);
+        // Metres from the edge of the water, and the waves that come in. Each one breaks, and its foam stays behind it.
+        float out_ = deep * 15.6;
+        float along = texture2D(uWaves, at * vec2(0.013, 0.004)).b * 2.2 + large.b * 0.35;
+        float run = out_ * 0.075 + uTime * 0.14 + along;
+        float crest = fract(run);
+        float breaks = smoothstep(0.0, 0.05, crest) * smoothstep(0.6, 0.06, crest) * smoothstep(34.0, 9.0, out_);
+        // No wave breaks everywhere at once.
+        breaks *= smoothstep(0.24, 0.62, texture2D(uWaves, at * vec2(0.021, 0.011) + vec2(0.0, uTime * 0.012)).b + 0.12);
+        lean.y -= (smoothstep(0.0, 0.05, crest) - smoothstep(0.05, 0.3, crest)) * 0.3 * smoothstep(48.0, 14.0, out_);
+        // After it the water runs up the sand and back.
+        float washes = ${WASH.toFixed(2)} * (0.18 + 0.82 * pow(0.5 + 0.5 * cos(6.2832 * (uTime * 0.14 + along - 0.08)), 1.6));
+        deep += washes;
+        #else
         lean *= (0.32 + foamy * 1.1) / (1.0 + away * 0.012);
+        #endif
         // Rings that go out from the fall.
         vec2 fromFall = vAt.xz - uFall;
         float far = length(fromFall);
@@ -126,10 +152,18 @@ const still = (uniforms: ReturnType<typeof shared>) =>
 
         float edge = pow(1.0 - max(dot(-toward, up), 0.0), 5.0);
         float mirrors = 0.03 + 0.8 * edge;
+        #ifdef SEA
+        vec3 body = lit(mix(vec3(0.14, 0.53, 0.53), vec3(0.012, 0.085, 0.13), smoothstep(0.0, 3.4, deep + (rough - 0.5) * 0.9)), 0.6, sun);
+        #else
         vec3 body = lit(mix(vec3(0.17, 0.42, 0.42), vec3(0.018, 0.1, 0.14), smoothstep(0.0, 1.7, deep)), 0.6, sun);
+        #endif
         body += vec3(0.12, 0.55, 0.75) * vWater.w * uNight * (0.45 + 0.35 * large.b);
         vec3 colour = mix(body, seen, mirrors);
+        #ifdef SEA
+        float cover = max(mix(0.3, 1.0, smoothstep(0.0, 2.4, deep)), mirrors);
+        #else
         float cover = max(mix(0.42, 0.9, smoothstep(0.0, 1.5, deep)), mirrors);
+        #endif
 
         // The sun or the moon on the waves.
         float glint = pow(max(dot(mirror, uLight), 0.0), 420.0) * 1.7 + pow(max(dot(mirror, uLight), 0.0), 40.0) * 0.12;
@@ -138,12 +172,32 @@ const still = (uniforms: ReturnType<typeof shared>) =>
 
         float curls = texture2D(uWaves, at * 0.32 + vec2(0.03, 0.05) * uTime).b * 0.6
           + texture2D(uWaves, at * 0.9 - vec2(0.06, 0.02) * uTime).b * 0.4;
+        #ifdef SEA
+        float shore = max(breaks * 0.62, smoothstep(0.09, 0.0, deep) * 0.6) + smoothstep(16.0, 0.0, out_) * 0.1;
+        // Far out only the highest waves have white heads.
+        shore += smoothstep(0.62, 0.8, swell.b * 0.5 + roll.b * 0.5) * 0.2 * smoothstep(420.0, 60.0, away);
+        #else
         float shore = smoothstep(0.34, 0.02, deep) * 0.42 * (0.7 + 0.3 * sin(uTime * 0.9 + at.x * 0.7 + at.y * 0.5));
+        #endif
+        #ifdef SEA
+        // Dense at the head of a wave, and behind it a thin lace that dissolves.
+        float foam = smoothstep(0.9 - shore, 1.2 - shore * 0.94, curls + 0.28) * (0.62 + 0.38 * smoothstep(0.3, 0.04, crest));
+        #else
         float foam = smoothstep(0.98 - foamy * 0.72 - shore, 1.08 - foamy * 0.6 - shore, curls + 0.28);
+        #endif
         colour = mix(colour, lit(vec3(0.85, 0.92, 0.95), 0.6, sun), foam * 0.9);
         cover = max(cover, foam * 0.9) + glint * 0.5;
 
+        #ifdef SEA
+        cover = clamp(cover, 0.0, 1.0) * smoothstep(0.0, 0.02, deep);
+        // Where the last wave has been the sand is dark.
+        float wet = smoothstep(${(-WASH * 0.9).toFixed(3)}, ${(-WASH * 0.45).toFixed(3)}, vWater.x) * 0.4;
+        colour = mix(lit(vec3(0.1, 0.085, 0.06), 0.5, sun), colour, cover / max(cover + wet * (1.0 - cover), 0.001));
+        cover += wet * (1.0 - cover);
+        gl_FragColor = vec4(haze(colour, toward, away * 0.86), cover);
+        #else
         gl_FragColor = vec4(haze(colour, toward, away), clamp(cover, 0.0, 1.0) * smoothstep(0.0, 0.05, deep));
+        #endif
       }`,
   });
 
@@ -234,7 +288,12 @@ const spray = (uniforms: ReturnType<typeof shared>) =>
 
 export function waterSurfaces() {
   const uniforms = shared();
-  const made = { still: still(uniforms), falling: falling(uniforms), spray: spray(uniforms) };
+  const made = {
+    still: still(uniforms),
+    sea: still(uniforms, true),
+    falling: falling(uniforms),
+    spray: spray(uniforms),
+  };
   return {
     ...made,
     uniforms,

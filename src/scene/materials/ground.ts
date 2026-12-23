@@ -9,17 +9,25 @@ import { GRAIN_NAMES } from "./sheet";
 const VERTEX = /* glsl */ `
 varying vec2 vOn; varying vec2 vPlace;
 `;
-const FRAGMENT = (reach: number) => /* glsl */ `
+const FRAGMENT = ({ west, east, north, south }: Contact["area"]) => /* glsl */ `
 uniform mediump sampler2DArray uGrains; uniform sampler2D uContact;
 varying vec2 vOn; varying vec2 vPlace;
 /** How much of the sky a place on the ground sees: less beside a wall and under a bench. */
-float open() { return texture2D(uContact, vPlace / ${(reach * 2).toFixed(1)} + 0.5).r; }
+float open() {
+  return texture2D(uContact, (vPlace - vec2(${west}.0, ${north}.0)) / vec2(${east - west}.0, ${south - north}.0)).r;
+}
 float broad() { return texture(uGrains, vec3(vPlace * 0.023, ${GRAIN_NAMES.indexOf("concrete")}.0)).r; }
 `;
 
 type Shader = Parameters<MeshLambertMaterial["onBeforeCompile"]>[0];
 
-function prepare(shader: Shader, contact: { texture: Texture; reach: number }) {
+/** Seen from above: how much of the sky each place sees, and which part of the city this is. */
+type Contact = {
+  texture: Texture;
+  area: Record<"west" | "east" | "north" | "south", number>;
+};
+
+function prepare(shader: Shader, contact: Contact) {
   shader.uniforms.uGrains = { value: grains().texture };
   shader.uniforms.uContact = { value: contact.texture };
   shader.vertexShader = shader.vertexShader
@@ -29,15 +37,13 @@ function prepare(shader: Shader, contact: { texture: Texture; reach: number }) {
       "#include <begin_vertex>\nvOn = uv; vPlace = (modelMatrix * vec4(position, 1.0)).xz;",
     );
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", `#include <common>\n${FRAGMENT(contact.reach)}`)
+    .replace("#include <common>", `#include <common>\n${FRAGMENT(contact.area)}`)
     // Where the sky is hidden there is less of its light. The sun has shadows of its own.
     .replace(
       "#include <lights_fragment_end>",
       "irradiance *= mix(0.16, 1.0, open());\n#include <lights_fragment_end>",
     );
 }
-
-type Contact = Parameters<typeof prepare>[1];
 
 /**
  * Streets and squares. \`paved\` of a point is the layer of its grain, and how far it is from the middle of the line
@@ -106,7 +112,13 @@ export const greenSurface = (contact: Contact) =>
           /* glsl */ `
           vec4 grain = texture(uGrains, vec3(vOn, ${GRAIN_NAMES.indexOf("grass")}.0));
           float dry = clamp(broad() * 2.4 - 0.7, 0.0, 1.0);
-          diffuseColor.rgb *= grain.r * 2.0 * mix(vec3(0.8, 0.92, 0.82), vec3(1.2, 1.08, 1.0), dry);`,
+          // Sand is the only ground that is more red than green. It has fine grains instead of blades, and soft ripples.
+          float sandy = smoothstep(0.03, 0.1, diffuseColor.r - diffuseColor.g);
+          vec3 blades = grain.r * 2.0 * mix(vec3(0.8, 0.92, 0.82), vec3(1.2, 1.08, 1.0), dry);
+          vec4 fine = texture(uGrains, vec3(vPlace * 0.42, ${GRAIN_NAMES.indexOf("plaster")}.0));
+          vec4 ripples = texture(uGrains, vec3(vPlace * vec2(0.05, 0.13), ${GRAIN_NAMES.indexOf("concrete")}.0));
+          diffuseColor.rgb *= mix(blades, vec3((0.55 + 0.45 * fine.r * 2.0) * (0.84 + 0.32 * ripples.r)), sandy);
+          grain.gb = mix(grain.gb, 0.5 + (ripples.gb - 0.5) * 0.9 + (fine.gb - 0.5) * 0.5, sandy);`,
         )
         .replace(
           "#include <normal_fragment_maps>",

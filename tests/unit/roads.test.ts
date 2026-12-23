@@ -67,10 +67,10 @@ describe("the roads", () => {
     }
   });
 
-  it("have a stop in every district and at the lake, and a car in every district", () => {
+  it("have a stop in every district, at the lake and at the sea, and a car everywhere but at the lake", () => {
     const all = districts.map(({ id }) => id).sort();
-    expect(roads.stops.map(({ id }) => id).sort()).toEqual([...all, "lake"].sort());
-    expect(roads.parking.map(({ id }) => id).sort()).toEqual(all);
+    expect(roads.stops.map(({ id }) => id).sort()).toEqual([...all, "lake", "sea"].sort());
+    expect(roads.parking.map(({ id }) => id).sort()).toEqual([...all, "sea"].sort());
     for (const pose of parked) expect(here(pose, 0.2)).toBe(true);
   });
 
@@ -106,6 +106,26 @@ describe("the way of a car that drives by itself", () => {
     }
     return found;
   };
+
+  it("leads back from everywhere beside the road to the sea and on the beach", () => {
+    let found = 0;
+    for (let tries = 0; found < 16 && tries < 400; tries++) {
+      const pose = {
+        at: { x: (random() - 0.5) * 170, z: 280 + random() * 165 },
+        heading: random() * Math.PI * 2,
+      };
+      if (!here(pose, 0.05)) continue;
+      found++;
+      const from = JSON.stringify(pose);
+      for (const id of ["p", "sea"] as const) {
+        const track = findWay(map, pose, id, here, alone)!;
+        expect(track, `${from} to ${id}`).not.toBeNull();
+        for (let far = 0; far < track.length; far += 0.5)
+          expect(free(poseAt(track, far), -0.06), `${from} to ${id} after ${far} m`).toBe(true);
+      }
+    }
+    expect(found).toBe(16);
+  });
 
   it("leads from every parking place to every stop", () => {
     for (const start of parked)

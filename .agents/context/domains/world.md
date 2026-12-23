@@ -35,7 +35,10 @@ One city of six districts around a plaza, that a visitor can cross on foot or by
   the visitor starts and stops it. It stops for a visitor like for a wall. Its walls can be jumped over, so nobody is trapped.
 - **The ground has one function**: `heightAt` in `src/city/kit/terrain.ts`. Whatever stands, lies or walks on it asks there.
   `world.land` gives the same answers to the simulation, with the depth of the water and the slope.
-- **Where people stand up to the chest, they walk; deeper they swim.** The fountain and the lake can be entered and left
+- **The land of the city is a circle and a strip to the sea in the south** (`src/city/kit/coast.ts`). Whoever asks how far something may go
+  uses `roomInside` or `backInside` from there, and never the distance to the plaza. The hedge ends at the beach; in the water an
+  unseen wall goes on, and buoys show it.
+- **Where people stand up to the chest, they walk; deeper they swim.** The fountain, the lake and the sea can be entered and left
   everywhere. Cars stop at water deeper than 0.3 m and at slopes over 27°.
 - **The sun follows the visitor's local time** (`src/sim/sky/`), from the time zone only: never ask for a location. The
   clock is passed in, so every test sets its own time. Key N changes it.

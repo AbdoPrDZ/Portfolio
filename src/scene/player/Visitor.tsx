@@ -20,7 +20,7 @@ import { createPilot } from "./pilot";
 import { createSkid } from "./skid";
 import { createLegs } from "./legs";
 import { isIndoors } from "./surface";
-import { createTrail } from "./trail";
+import { createOwnTrail } from "./trail";
 
 const MODEL = "/assets/models/visitor.glb";
 /**
@@ -102,7 +102,7 @@ export function Visitor({ game, skin }: { game: Game; skin: Skin }) {
       pilot: createPilot(body.root, memory),
       skid: createSkid(body.root, memory),
       legs: createLegs(),
-      trail: createTrail(body.root),
+      trail: createOwnTrail(body.root),
       phase: 0,
       last: "idle" as Motion,
       lies: 0,

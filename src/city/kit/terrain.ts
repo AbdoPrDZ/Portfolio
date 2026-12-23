@@ -15,6 +15,7 @@ import {
   type Box,
   type Point,
 } from "../plan.ts";
+import { fromSea, fromSeaRoad, SEA_ROAD } from "./coast.ts";
 import { scatter } from "./flat.ts";
 
 // How high the ground is at every place. There is one net of triangles for the whole city: the grass and the
@@ -23,8 +24,9 @@ import { scatter } from "./flat.ts";
 /** The side of a cell of the net, in metres, and in the part with the lake and the waterfall. */
 const CELL = 4;
 const FINE = 2;
-/** The net goes this far, a little behind the hedge. */
+/** The net goes this far, a little behind the hedge. In the south it goes on into the sea. */
 const END = 284;
+const SOUTH = END + CELL * 63;
 /** Flat ground reaches further than what stands on it, so no triangle under it leans. */
 const MARGIN = CELL * 1.5;
 /** From flat ground to a free field, in metres. */
@@ -50,12 +52,15 @@ const streets = districts
   }))
   .sort((a, b) => a.angle - b.angle);
 
+/** Also the road to the sea leaves the ring road where that is level. */
+const crossed = [...streets, { angle: -Math.PI / 2, high: 0 }].sort((a, b) => a.angle - b.angle);
+
 /** A value of each street, and between two streets a smooth way from one to the other. */
-function between(at: Point, valueOf: (street: (typeof streets)[number]) => number, flat: number) {
+function between(at: Point, valueOf: (street: { high: number }) => number, flat: number) {
   const angle = Math.atan2(at[1], at[0]);
-  const next = streets.findIndex((street) => street.angle > angle);
-  const to = streets[next === -1 ? 0 : next]!;
-  const from = streets.at((next === -1 ? 0 : next) - 1)!;
+  const next = crossed.findIndex((street) => street.angle > angle);
+  const to = crossed[next === -1 ? 0 : next]!;
+  const from = crossed.at((next === -1 ? 0 : next) - 1)!;
   const whole = (to.angle - from.angle + Math.PI * 2) % (Math.PI * 2);
   const part = (angle - from.angle + Math.PI * 2) % (Math.PI * 2);
   return mix(valueOf(from), valueOf(to), smooth(flat, whole - flat, part));
@@ -72,6 +77,37 @@ function streetHeight(high: number, square: number, r: number) {
   const start = city.plaza.radius + MARGIN;
   if (r < radius) return ring * smooth(start, radius - flat, r);
   return mix(ring, high, smooth(radius + flat, square - MARGIN, r));
+}
+
+/** Along the road to the sea: over a last rise, and down to the round place at its end. */
+function seaRoadHeight([, y]: Point) {
+  const { rise } = land.sea.road;
+  const start = SEA_ROAD.from + MARGIN;
+  if (-y < rise.at) return rise.high * smooth(start, rise.at, -y);
+  return mix(rise.high, land.sea.high, smooth(rise.at, SEA_ROAD.to - 2, -y));
+}
+
+/** What is built for the sea has a height of its own too. */
+function seaFeatures(): Feature[] {
+  const { turn, promenade, high } = land.sea;
+  const middle = (promenade.from + promenade.to) / 2;
+  const box = around({
+    centre: [0, middle],
+    front: [0, -1],
+    width: promenade.wide,
+    depth: promenade.from - promenade.to,
+  });
+  return [
+    {
+      distance: (at) => Math.max(0, fromSeaRoad(at) - SEA_ROAD.half - MARGIN),
+      height: seaRoadHeight,
+    },
+    {
+      distance: (at) => Math.max(0, far(at, turn.at) - turn.radius - MARGIN),
+      height: () => high,
+    },
+    { distance: (at) => distanceTo(box, at), height: () => high },
+  ];
 }
 
 const around = (box: Box, by = MARGIN): Box => ({
@@ -141,9 +177,11 @@ function features(): Feature[] {
         );
       },
     },
+    ...seaFeatures(),
   ];
 }
 const all = features();
+const atSea = seaFeatures();
 
 /** Gentle waves, so that no field is a table. */
 const waves = ([x, y]: Point) =>
@@ -236,12 +274,27 @@ function carved(at: Point, before: number) {
   return high;
 }
 
+/** The land falls to the sea: a flat beach in the middle, and rocks at the capes. Under the water it goes on. */
+function shored(at: Point, before: number) {
+  const { level, deep } = land.sea;
+  const away = fromSea(at);
+  if (away > 130) return before;
+  const cape = smooth(130, 210, Math.abs(at[0]));
+  const inland = smooth(mix(30, 4, cape), mix(130, 46, cape), away);
+  const beach =
+    away > 0
+      ? level + Math.min(2.6, away * 0.078)
+      : level - Math.min(deep, -away * 0.064) - Math.max(0, -away - 80) * 0.06;
+  return mix(beach, before, inland);
+}
+
 /** The height that the ground should have. The net below is made from it. */
 function shapeAt(at: Point) {
   const r = Math.hypot(...at);
   let [sum, weights] = [0, 0];
   // Outside of the city there is nothing but fields and mountains.
-  for (const { distance, height } of r < city.radius + SOFT ? all : []) {
+  const near = r < city.radius + SOFT ? all : at[1] < 0 && Math.abs(at[0]) < 100 ? atSea : [];
+  for (const { distance, height } of near) {
     const away = distance(at);
     if (away <= 0) return height(at);
     if (away >= SOFT) continue;
@@ -255,19 +308,19 @@ function shapeAt(at: Point) {
     at[0] + 7 * Math.sin(at[1] * 0.062 + 0.8) + 3 * Math.sin(at[1] * 0.17),
     at[1] + 7 * Math.sin(at[0] * 0.057 - 1.1) + 3 * Math.sin(at[0] * 0.15 + 2),
   ];
-  const hills = land.hills.reduce(
+  const hills = [...land.hills, ...land.sea.capes].reduce(
     (high, hill) => high + hill.high * (1 - smooth(hill.top, hill.foot, far(bent, hill.at))),
     0,
   );
-  const field = carved(at, base + hills + waves(at)) + range(at);
+  const field = shored(at, carved(at, base + hills + waves(at)) + range(at));
   // A field counts everywhere, and flat ground more the nearer it is.
   const own = 5 / SOFT ** 2;
   return (sum + field * own) / (weights + own);
 }
 
 /** The lines of the net, closer together at the lake. */
-function lines(from: number, to: number) {
-  const made = [-END];
+function lines(start: number, from: number, to: number) {
+  const made = [start];
   while (made.at(-1)! < END) {
     const last = made.at(-1)!;
     made.push(last + (last >= from && last < to ? FINE : CELL));
@@ -275,20 +328,21 @@ function lines(from: number, to: number) {
   return made;
 }
 const { lake, mountain } = land;
-const xs = lines(lake.at[0] - lake.wide - 9, lake.at[0] + lake.wide + 5);
-const ys = lines(lake.at[1] - lake.long - 11, mountain.at[1] + 4);
+const xs = lines(-END, lake.at[0] - lake.wide - 9, lake.at[0] + lake.wide + 5);
+const ys = lines(-SOUTH, lake.at[1] - lake.long - 11, mountain.at[1] + 4);
 
 /** For each metre: in which column or row it is. */
 const tableOf = (all: number[]) => {
   let i = 0;
-  return Uint16Array.from({ length: Math.ceil(END * 2) + CELL * 2 }, (_, metre) => {
-    while (i < all.length - 2 && all[i + 1]! <= metre - END) i++;
+  const start = all[0]!;
+  return Uint16Array.from({ length: Math.ceil(END - start) + CELL * 2 }, (_, metre) => {
+    while (i < all.length - 2 && all[i + 1]! <= metre + start) i++;
     return i;
   });
 };
 const tables = { x: tableOf(xs), y: tableOf(ys) };
 const cellOf = (all: number[], table: Uint16Array, value: number) => {
-  const metre = Math.min(table.length - 1, Math.max(0, Math.floor(value + END)));
+  const metre = Math.min(table.length - 1, Math.max(0, Math.floor(value - all[0]!)));
   let i = table[metre]!;
   while (i < all.length - 2 && all[i + 1]! <= value) i++;
   return i;
@@ -304,6 +358,34 @@ function makeHeights() {
   return heights;
 }
 const nodeAt = (i: number, row: number) => (heights ?? makeHeights())[row * columns + i]!;
+
+/** Beside the road to the sea and at the beach the net is drawn between these lines, from west to east. */
+const [WEST, EAST] = [-1, 1].map((side) => {
+  const wanted = side * (land.sea.border.half + 34);
+  return xs.reduce((best, x) => (Math.abs(x - wanted) < Math.abs(best - wanted) ? x : best));
+}) as [number, number];
+const isInStrip = ([x, y]: Point) => y < 0 && x >= WEST && x < EAST;
+/** Whether a cell is drawn, by its corner in the south-west. Behind them larger triangles are enough. */
+export const isFine = (corner: Point) => Math.hypot(...corner) <= END - 3 || isInStrip(corner);
+
+/** A net with large cells for the coast around the beach, as far as the haze lets anybody see. */
+export const coast = {
+  xs: [
+    ...[-1500, -1100, -860, -700, -600, -520, -460, -410, -370, -334, -304],
+    ...[-280, -258, -238, -220, -202, -186, -170, -155, -140, WEST],
+    ...[WEST + 20, EAST - 20, EAST],
+    ...[142, 157, 172, 188, 204, 222, 240, 260, 284, 310, 340, 374, 410, 460, 520, 600, 700],
+    ...[860, 1100, 1500],
+  ],
+  ys: [
+    ...[-1700, -1300, -1040, -880, -770, -690, -640, -608, -586, -568, -SOUTH],
+    ...[-520, -505, -490, -476, -462, -448, -434, -420, -404, -386, -366, -344, -320, -294],
+    ...[-268, -240],
+  ],
+  /** Where the fine net lies already. At its edges both are there, so no gap can be seen. */
+  isInside: ([x, y]: Point) => (x > WEST && x < EAST && y > -SOUTH) || Math.hypot(x, y) < END - 9,
+  isInStrip,
+};
 
 /** The net of the ground, for drawing. Each cell has two triangles, divided from south-west to north-east. */
 export const net = { xs, ys, high: nodeAt };
@@ -325,7 +407,8 @@ function planeAt(x: number, y: number) {
 
 /** The height of the ground at a place on the map. */
 export function heightAt([x, y]: Point): number {
-  return Math.max(Math.abs(x), Math.abs(y)) >= END - 1 ? shapeAt([x, y]) : planeAt(x, y).high;
+  const inNet = Math.abs(x) < END - 1 && y < END - 1 && y > 1 - SOUTH;
+  return inNet ? planeAt(x, y).high : shapeAt([x, y]);
 }
 
 /** The direction in which the ground faces, softened over the cells around: for light, not for feet. */
@@ -413,6 +496,8 @@ export function draped(piece: Point[]): Corner[][] {
 export function isMeadow(at: Point, room: number) {
   const { lookout, fall } = land;
   if (acrossLake(at) < 1.12 + room / 30) return false;
+  // Nothing of this grows in the sand.
+  if (fromSea(at) < 40 + room) return false;
   if (far(at, lookout.at) < lookout.radius + room) return false;
   // From the plaza the fall is seen behind the fountain.
   if (at[1] > 0 && at[1] < lake.at[1] && Math.abs(at[0]) < 11 + room) return false;
@@ -430,6 +515,7 @@ export const raised = <T extends { at: Vec3 }>(thing: T): T => ({
 export function waterAt(at: Point): number {
   const deep = (level: number) => Math.max(0, level - heightAt(at));
   if (acrossLake(at) < 1.15) return deep(land.lake.level);
+  if (fromSea(at) < 12) return deep(land.sea.level);
   const { fall } = land;
   const isUnder = Math.abs(at[0] - fall.lip[0]) < fall.wide / 2 + 1.5;
   if (Math.hypot(...at) < plaza.fountain.radius - plaza.fountain.wall)

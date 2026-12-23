@@ -142,7 +142,7 @@ export default function CityCanvas({ level, extras }: CityCanvasProps) {
               <Ears game={game} />
               <Sky game={game} skin={baseSkin} lamps={lamps} />
               {level.land && <LampLight lamps={lamps} />}
-              {level.land && <Water game={game} />}
+              {level.land && <Water game={game} skin={baseSkin} />}
               {/* After the lights, which decide what the programs look like. */}
               <Warm skin={baseSkin} />
               <group name="people">

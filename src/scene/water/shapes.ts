@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import { scatter } from "@/city/kit/flat";
-import { acrossLake, net, streamLevel } from "@/city/kit/terrain";
+import { acrossLake, coast, heightAt, net, streamLevel } from "@/city/kit/terrain";
 import { land } from "@/city/data/land";
 import { plaza } from "@/city/data/plaza";
 import { clamp } from "@/sim/space";
@@ -8,7 +8,7 @@ import { clamp } from "@/sim/space";
 // The shapes of all water. What its points say is explained in `surface.ts`.
 
 const GRAVITY = 9.8;
-const { lake, fall } = land;
+const { lake, fall, sea } = land;
 const { fountain } = plaza;
 
 type Lists = Record<string, { size: number; values: number[] }>;
@@ -97,6 +97,54 @@ export function lakeGeometry() {
     (x, y) => Math.abs(x - fall.lip[0]) < fall.wide && y > fall.lip[1] && y < fall.spring[1] + 6,
     (_, y) => clamp(0.75 - (y - fall.lip[1]) / 9, 0.18, 0.75),
     [0, 1.5],
+  );
+  return made.done();
+}
+
+/** So far over its level the waves of the sea run up the sand, in metres. */
+export const WASH = 0.24;
+
+/** The sea: small cells at the beach, and larger ones as far as anybody can see. All of it is one flat piece. */
+export function seaGeometry() {
+  const made = flat();
+  const lay = (
+    xs: number[],
+    ys: number[],
+    high: (i: number, j: number) => number,
+    isHere: (at: [number, number]) => boolean,
+  ) => {
+    const known = new Map<number, number>();
+    const pointOf = (i: number, j: number) => {
+      const id = i * ys.length + j;
+      const found =
+        known.get(id) ??
+        made.point([xs[i]!, sea.level, -ys[j]!], [sea.level - high(i, j), 0, 0, 0]);
+      known.set(id, found);
+      return found;
+    };
+    for (let j = 0; j < ys.length - 1; j++) {
+      for (let i = 0; i < xs.length - 1; i++) {
+        if (!isHere([xs[i]!, ys[j]!])) continue;
+        const corners = [high(i, j), high(i + 1, j), high(i + 1, j + 1), high(i, j + 1)];
+        if (Math.min(...corners) >= sea.level + WASH) continue;
+        const [sw, se, ne, nw] = [
+          pointOf(i, j),
+          pointOf(i + 1, j),
+          pointOf(i + 1, j + 1),
+          pointOf(i, j + 1),
+        ] as const;
+        made.index.push(sw, se, ne, sw, ne, nw);
+      }
+    }
+  };
+  const isNear = (at: [number, number]) => coast.isInStrip(at) && at[1] >= net.ys[0]!;
+  lay(net.xs, net.ys, net.high, (at) => isNear(at) && at[1] < -400);
+  const highs = coast.ys.map((y) => coast.xs.map((x) => heightAt([x, y])));
+  lay(
+    coast.xs,
+    coast.ys,
+    (i, j) => highs[j]![i]!,
+    (at) => !isNear(at),
   );
   return made.done();
 }

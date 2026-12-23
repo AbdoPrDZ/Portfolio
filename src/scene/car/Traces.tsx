@@ -9,6 +9,7 @@ import type { Car, Cars } from "@/sim/car/cars";
 import type { Game } from "@/sim/game";
 import { clamp, direction, ease, mix, place, vec } from "@/sim/space";
 import { createSmoke, FLAMES, STARTS } from "./smoke";
+import { createStreaks } from "./streaks";
 import { createTracks } from "./tracks";
 
 /** Half the width of the tyres, in metres. */
@@ -32,11 +33,13 @@ const WHEELS = [1, -1].flatMap((side) => [
   { side, isFront: false, along: CAR.axles.rear },
 ]);
 
-/** What a car leaves behind it: marks on the ground, smoke, dust, and the flames of its boost. */
+/** What a car leaves behind it: marks on the ground, smoke, dust, the flames of its boost, and streaks of light. */
 function createTraces(cars: Cars, game: Game) {
   const { land } = game.world;
-  const tracks = createTracks((x, z) => land?.height(x, z) ?? 0);
+  const height = (x: number, z: number) => land?.height(x, z) ?? 0;
+  const tracks = createTracks(height);
   const smoke = createSmoke();
+  const streaks = createStreaks();
   const wheels = WHEELS.map((wheel) => ({
     ...wheel,
     mark: tracks.wheel(wheel.isFront ? WIDE.front : WIDE.rear),
@@ -127,6 +130,7 @@ function createTraces(cars: Cars, game: Game) {
   return {
     tracks: tracks.mesh,
     smoke: smoke.points,
+    streaks: streaks.mesh,
     frame(seconds: number, half: number) {
       tracks.frame(seconds);
       smoke.frame(seconds, half);
@@ -138,6 +142,7 @@ function createTraces(cars: Cars, game: Game) {
       last = mine;
       if (mine) rolls(mine, seconds);
       flames(mine, seconds);
+      streaks.frame(mine, game.between, seconds, height);
       // In the first pictures they are drawn also without anything to see, so their programs are ready.
       drawn += 1;
       tracks.mesh.visible = drawn <= FIRST || !tracks.isEmpty;
@@ -147,11 +152,12 @@ function createTraces(cars: Cars, game: Game) {
       air.uniforms.uTail.value.y = 0;
       tracks.dispose();
       smoke.dispose();
+      streaks.dispose();
     },
   };
 }
 
-/** Tyre marks, smoke and flames of the car that the visitor drives. */
+/** Tyre marks, smoke, flames and streaks of light of the car that the visitor drives. */
 export function Traces({ game }: { game: Game }) {
   const { cars } = game;
   const traces = useMemo(() => cars && createTraces(cars, game), [cars, game]);
@@ -161,6 +167,7 @@ export function Traces({ game }: { game: Game }) {
   return (
     <>
       <primitive object={traces.tracks} />
+      <primitive object={traces.streaks} />
       <primitive object={traces.smoke} />
     </>
   );

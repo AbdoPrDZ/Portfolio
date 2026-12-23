@@ -7,6 +7,8 @@ import { land } from "@/city/data/land";
 import { isCalm } from "@/scene/motion";
 import type { Game } from "@/sim/game";
 import { clamp, ease, mix } from "@/sim/space";
+import type { Skin } from "../skins/base";
+import { createBuoys } from "./buoys";
 import {
   fallGeometry,
   fallSpray,
@@ -14,6 +16,7 @@ import {
   fountainSpray,
   lakeGeometry,
   poolGeometry,
+  seaGeometry,
 } from "./shapes";
 import { waterSurfaces } from "./surface";
 
@@ -22,11 +25,13 @@ const FIRST = 4;
 /** After everything solid, and what flies after what lies. */
 const [LIES, FLIES] = [2, 3];
 
-function create() {
+function create(skin: Skin) {
   const surfaces = waterSurfaces();
+  const buoys = createBuoys(skin);
   surfaces.uniforms.uFall.value.set(land.fall.end[0], -land.fall.end[1]);
   const shapes = {
     lake: lakeGeometry(),
+    sea: seaGeometry(),
     pools: poolGeometry(),
     fall: fallGeometry(),
     fountain: fountainGeometry(),
@@ -36,6 +41,7 @@ function create() {
   return {
     surfaces,
     shapes,
+    buoys: buoys.mesh,
     frame(seconds: number, half: number, { player, between }: Game) {
       surfaces.uniforms.uHalf.value = half;
       const { at } = player.view(between);
@@ -44,17 +50,19 @@ function create() {
       wader.set(at.x, at.z, mix(wader.z, stirs, ease(5, seconds)));
       // Who wants less motion sees water that stands still.
       if (!isCalm()) surfaces.uniforms.uTime.value += seconds;
+      buoys.frame(surfaces.uniforms.uTime.value);
     },
     dispose() {
       surfaces.dispose();
+      buoys.dispose();
       for (const shape of Object.values(shapes)) shape.dispose();
     },
   };
 }
 
-/** The lake, the stream, the waterfall and the fountain. */
-export function Water({ game }: { game: Game }) {
-  const water = useMemo(() => create(), []);
+/** The lake, the stream, the waterfall, the fountain and the sea. */
+export function Water({ game, skin }: { game: Game; skin: Skin }) {
+  const water = useMemo(() => create(skin), [skin]);
   const group = useRef<Group>(null);
   const drawn = useRef(0);
   useEffect(() => () => water.dispose(), [water]);
@@ -68,6 +76,8 @@ export function Water({ game }: { game: Game }) {
   return (
     <group ref={group} name="water">
       <mesh geometry={shapes.lake} material={surfaces.still} renderOrder={LIES} />
+      <mesh geometry={shapes.sea} material={surfaces.sea} renderOrder={LIES} />
+      <primitive object={water.buoys} />
       <mesh geometry={shapes.pools} material={surfaces.still} renderOrder={LIES} />
       <mesh geometry={shapes.fall} material={surfaces.falling} renderOrder={FLIES} />
       <mesh geometry={shapes.fountain} material={surfaces.falling} renderOrder={FLIES} />

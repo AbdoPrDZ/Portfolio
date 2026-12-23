@@ -3,6 +3,7 @@ import { city } from "../../src/city/data/city.ts";
 import { districts } from "../../src/city/data/districts.ts";
 import { land } from "../../src/city/data/land.ts";
 import { pathsOf } from "../../src/city/kit/paths.ts";
+import { onSeaRoad } from "../../src/city/kit/coast.ts";
 import { heightAt } from "../../src/city/kit/terrain.ts";
 import { onward } from "../../src/city/plan.ts";
 import { cityLevel, entranceOf } from "../../src/sim/levels/city.ts";
@@ -138,6 +139,9 @@ export function viewsOfCity(): View[] {
     { name: "the fountain", at: splashed, heading: headingTo(splashed, vec()) },
     { name: "the lake", at: toWorld(land.lookout.at), heading: Math.PI },
     { name: "in the lake", at: toWorld([0, land.lake.at[1] + 8]), heading: Math.PI },
+    { name: "the road to the sea", at: toWorld(onSeaRoad(200).at), heading: 0 },
+    { name: "the promenade", at: toWorld([-30, land.sea.promenade.to + 4]), heading: 0.9 },
+    { name: "the sea, back to the city", at: toWorld([6, land.sea.shore + 6]), heading: Math.PI },
     // Along the ring road many trees are behind each other.
     ...[0.6, 2.7, 4.8].map((angle): View => ({
       name: `ring road at ${Math.round((angle * 180) / Math.PI)} degrees`,

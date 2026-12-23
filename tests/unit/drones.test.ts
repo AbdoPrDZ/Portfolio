@@ -1,3 +1,4 @@
+import { roomInside } from "@/city/kit/coast";
 import { roadsOf } from "@/city/kit/roads";
 import { buildings } from "@/city/data/buildings";
 import { city } from "@/city/data/city";
@@ -242,7 +243,7 @@ describe("flying", () => {
         expect(air.isFree(at, DRONE.radius - 0.12), about).toBe(true);
         expect(at.y, about).toBeGreaterThan(air.floor(at.x, at.z) + 0.4);
         expect(at.y, about).toBeLessThanOrEqual(BOUNDS.high);
-        expect(Math.hypot(at.x, at.z), about).toBeLessThanOrEqual(BOUNDS.far + 0.1);
+        expect(roomInside([at.x, -at.z]), about).toBeGreaterThanOrEqual(BOUNDS.edge - 0.1);
       }
     }
     expect(drones.flies).toBe(true);
