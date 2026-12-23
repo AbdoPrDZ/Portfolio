@@ -1,0 +1,10 @@
+# Nothing goes into the image but what is named here. So private folders and downloads can never slip in.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!LICENSE
+!public
+!scripts
+!src
