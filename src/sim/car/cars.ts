@@ -3,6 +3,7 @@ import type { Eyes } from "../camera/camera.ts";
 import type { Offer } from "../interaction/offers.ts";
 import { STEP } from "../loop.ts";
 import type { Noises } from "../noises.ts";
+import { createGear, type Stage } from "../player/gear.ts";
 import { VISITOR, type Intent, type Player } from "../player/player.ts";
 import {
   clamp,
@@ -87,7 +88,7 @@ const AHEAD = 46;
 const POLITE = 1.1;
 
 /** The eyes of the driver, in the space of the car: behind its wheel, which is on the left. */
-const EYES = vec(0.44, 1.335, -0.15);
+export const EYES = vec(0.44, 1.335, -0.15);
 
 /** What an engine hears from a car that nobody drives. */
 const STILL: Drives = { speed: 0, gas: 0, boost: false, locked: false, slides: 0 };
@@ -152,6 +153,8 @@ export function createCars(
   let [driven, hint] = [0, 0];
   /** Seconds that somebody has been in the way. */
   let waits = 0;
+  /** Shift: nothing, the turbo, or the extra turbo. */
+  const gear = createGear();
   /** Only the car of the visitor runs. */
   const engine = createEngine();
   let sinceKnock = 1;
@@ -235,6 +238,7 @@ export function createCars(
     mine = car;
     last = car;
     wantsOut = false;
+    gear.reset();
     endTrip();
     world.enable(car.box, false);
     // What was moved is found only after a step.
@@ -534,7 +538,7 @@ export function createCars(
     },
 
     /** One step. `people` are those who could be in the way. */
-    step({ move, run, brake, horn }: Intent, people: Thing[]) {
+    step({ move, run, faster, brake, horn }: Intent, people: Thing[]) {
       for (const car of all) swing(car);
       if (boards) {
         board(boards, Math.hypot(move.x, move.y) > TOUCH);
@@ -566,12 +570,13 @@ export function createCars(
       const car = mine;
       const touched = Math.abs(move.x) > TOUCH || Math.abs(move.y) > TOUCH || brake;
       if (trip && trip.state !== "slows" && touched) endTrip();
+      const asks = { pressed: faster, runs: run, moves: move.y > 0 && !trip && !wantsOut };
       const pedals: Pedals = {
         gas: move.y,
         steer: move.x,
         brake: false,
         hand: brake,
-        fast: run,
+        fast: gear.step(asks, 2) as Stage,
       };
       if (wantsOut) {
         endTrip();
@@ -594,7 +599,7 @@ export function createCars(
         speed,
         // The way back is a gear like the others.
         gas: trip || wantsOut ? null : Math.abs(move.y),
-        boost: boost.on,
+        boost: boost > 0,
         locked: isLocked,
         slides: onRoad ? marks.rear : 0,
       });

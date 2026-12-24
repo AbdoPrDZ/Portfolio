@@ -19,6 +19,8 @@ import { CAR, CAR_SCALE } from "@/sim/car/body";
 import type { Car, Cars as AllCars } from "@/sim/car/cars";
 import type { Game } from "@/sim/game";
 import { clamp, direction, ease, mix, soft } from "@/sim/space";
+import { createScreens } from "./screens";
+import { STEERING } from "./seats";
 import { carShapes, type CarShape } from "./shapes";
 import { carGlass, carPaint } from "./surface";
 
@@ -62,8 +64,11 @@ const DOORS = [
 /** Where the front edge of a door is, in the sizes of the file, and how far it opens: 64 degrees. */
 const HINGE = { x: 0.9, z: 0.775, opens: 1.12 };
 
-/** What the driver holds: its place in the sizes of the file, how much it leans, and its turns for one of the wheels. */
-const STEERING = { at: new Vector3(0.4, 0.85, 0.36), leans: 0.42, turns: 5 };
+/** With the eyes of the driver the view is this near to the middle of the car, in metres. */
+const INSIDE = 1.9;
+const HELD = new Vector3(...STEERING.at);
+/** Whoever is this near to an open door can look in, in metres. */
+const LOOKS_IN = 16;
 
 const WHEELS = [1, -1].flatMap((side) =>
   [CAR.axles.front, CAR.axles.rear].map((along) => ({
@@ -96,10 +101,11 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
   const solid = batchOf(
     [
       ...["body", "body-far", "wheel", "wheel-far", "brake-front", "brake-rear"],
-      ...["door-left", "door-left-far", "door-right", "door-right-far", "steering"],
+      ...["door-left", "door-left-far", "door-right", "door-right-far"],
+      ...["core", "cabin", "steering"],
     ] as CarShape[],
     carPaint,
-    cars.all.length * 12,
+    cars.all.length * 14,
   );
   const glass = batchOf(["glass", "glass-far", "blur", "shade"], carGlass, cars.all.length * 6);
   solid.batch.castShadow = solid.batch.receiveShadow = true;
@@ -113,9 +119,13 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
       solid.batch.setColorAt(id, own.set(paint.r, paint.g, paint.b, 0));
       return id;
     });
-    const steering = solid.batch.addInstance(solid.ids.steering);
-    solid.batch.setColorAt(steering, own.set(1, 1, 1, 0));
-    solid.batch.setVisibleAt(steering, false);
+    // While nobody can look into a car it has only something dark in it.
+    const [core, cabin, steering] = (["core", "cabin", "steering"] as const).map((name) => {
+      const id = solid.batch.addInstance(solid.ids[name]);
+      solid.batch.setColorAt(id, own.set(1, 1, 1, 0));
+      solid.batch.setVisibleAt(id, false);
+      return id;
+    }) as [number, number, number];
     const windows = glass.batch.addInstance(glass.ids["glass-far"]);
     solid.batch.setColorAt(body, own.set(paint.r, paint.g, paint.b, 0));
     glass.batch.setColorAt(windows, own.set(1, 1, 1, 0));
@@ -143,6 +153,8 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
       paint,
       body,
       doors,
+      core,
+      cabin,
       steering,
       windows,
       wheels,
@@ -151,6 +163,8 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
       shade,
       matrix: new Matrix4(),
       isNear: false,
+      /** Somebody sees what is in it. */
+      isOpen: false,
       brakes: -1,
       blur: 0,
       rolled: 0,
@@ -165,14 +179,16 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
   type One = (typeof fleet)[number];
 
   function setShapes(one: One, isNear: boolean) {
-    const { body, doors, steering, windows, wheels, brakesOf } = one;
+    const { body, doors, core, cabin, steering, windows, wheels, brakesOf } = one;
     const far = isNear ? "" : "-far";
     solid.batch.setGeometryIdAt(body, solid.ids[`body${far}`]);
     for (const [i, { name }] of DOORS.entries())
       solid.batch.setGeometryIdAt(doors[i]!, solid.ids[`${name}${far}`]);
     glass.batch.setGeometryIdAt(windows, glass.ids[`glass${far}`]);
     for (const id of wheels) solid.batch.setGeometryIdAt(id, solid.ids[`wheel${far}`]);
-    for (const id of [...brakesOf, steering]) solid.batch.setVisibleAt(id, isNear);
+    for (const id of brakesOf) solid.batch.setVisibleAt(id, isNear);
+    solid.batch.setVisibleAt(core, isNear && !one.isOpen);
+    for (const id of [cabin, steering]) solid.batch.setVisibleAt(id, isNear && one.isOpen);
   }
   solid.batch.onBeforeShadow = (...pass) => {
     // Nobody sees in a shadow how many corners a car has.
@@ -202,20 +218,29 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
     }
   }
 
+  const screens = createScreens(skin);
   /** The visitor sat in a car in the last picture. */
   let drove = false;
   return {
     solid: solid.batch,
     glass: glass.batch,
+    screens: screens.group,
     frame(game: Game, eye: Vector3, seconds: number) {
       const { mine } = cars;
       for (const one of fleet) {
         const { body } = one.car;
         const isMine = one.car === mine;
         const view = body.view(isMine ? game.between : 1);
-        const isNear = isMine || eye.distanceTo(spot.set(view.at.x, view.at.y, view.at.z)) < NEAR;
-        if (isNear !== one.isNear) {
-          one.isNear = isNear;
+        const far = eye.distanceTo(spot.set(view.at.x, view.at.y, view.at.z));
+        const isNear = isMine || far < NEAR;
+        const open = DOORS.map(({ of }) => {
+          const { before, now } = one.car.doors[of];
+          return mix(before, now, game.between);
+        });
+        const isOpen =
+          (isMine && far < INSIDE) || (far < LOOKS_IN && open.some((much) => much > 0));
+        if (isNear !== one.isNear || isOpen !== one.isOpen) {
+          Object.assign(one, { isNear, isOpen });
           setShapes(one, isNear);
         }
         const night = air.uniforms.uNight.value;
@@ -230,16 +255,13 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
         one.spun += clamp(view.rolled - one.rolled, -SPINS * seconds, SPINS * seconds);
         one.rolled = view.rolled;
         const { pitch, roll } = one.lean;
-        const open = DOORS.map(({ of }) => {
-          const { before, now } = one.car.doors[of];
-          return mix(before, now, game.between);
-        });
         const now = `${open} ${view.at.x} ${view.at.z} ${view.heading} ${view.steer.toFixed(4)} ${pitch.toFixed(5)} ${roll.toFixed(5)}`;
         if (now === one.last) continue;
         one.last = now;
         carMatrix(one.matrix, view, one.lean);
         solid.batch.setMatrixAt(one.body, one.matrix);
         glass.batch.setMatrixAt(one.windows, one.matrix);
+        for (const id of [one.core, one.cabin]) solid.batch.setMatrixAt(id, one.matrix);
         for (const [i, { side }] of DOORS.entries()) {
           // Around its front edge, softly at both ends.
           const angle = -side * HINGE.opens * soft(open[i]!);
@@ -254,7 +276,7 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
         }
         // It leans to the driver, and turns around its own middle.
         euler.set(STEERING.leans, 0, 0);
-        wheel.compose(STEERING.at, more.setFromEuler(euler), size.setScalar(1));
+        wheel.compose(HELD, more.setFromEuler(euler), size.setScalar(1));
         wheel.multiply(away.makeRotationZ(-view.steer * STEERING.turns));
         solid.batch.setMatrixAt(one.steering, wheel.premultiply(one.matrix));
         // The wheels stay on the ground while the body leans.
@@ -276,6 +298,8 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
           put(glass.batch, one.blurs[i]!, 0);
         }
       }
+      const driven = mine && fleet.find(({ car }) => car === mine);
+      screens.frame(game, driven?.isOpen ? driven.matrix : null, seconds);
       // The headlights of the car that the visitor drives light up everything before it.
       const { uBeam, uBeamAt, uBeamTo, uBeamSide, uTail, uTailAt } = air.uniforms;
       uBeam.value = mine ? air.uniforms.uNight.value : 0;
@@ -301,6 +325,7 @@ function createFleet(scene: Object3D, cars: AllCars, skin: Skin) {
     dispose() {
       solid.batch.dispose();
       glass.batch.dispose();
+      screens.dispose();
       air.uniforms.uBeam.value = air.uniforms.uTail.value.z = 0;
     },
   };
@@ -318,6 +343,7 @@ export function Cars({ game, skin }: { game: Game; skin: Skin }) {
     <>
       <primitive object={fleet.solid} />
       <primitive object={fleet.glass} />
+      <primitive object={fleet.screens} />
     </>
   );
 }

@@ -1,6 +1,9 @@
 import type { Sound } from "@/lib/audio/bank";
 
-export function toBuffer(ctx: BaseAudioContext, { samples, rate }: Sound) {
+export function toBuffer(
+  ctx: BaseAudioContext,
+  { samples, rate }: Pick<Sound, "samples" | "rate">,
+) {
   const buffer = ctx.createBuffer(1, samples.length, rate);
   buffer.getChannelData(0).set(samples);
   return buffer;

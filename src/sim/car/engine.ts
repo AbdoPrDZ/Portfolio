@@ -10,7 +10,7 @@ export const TURNS = { idle: 850, most: 6200 };
  */
 const GEARS = [15.5, 25, 38.5, 59, 84];
 /** At these turns the next gear comes, and the one before: first when it rolls calmly, then when it pulls. */
-const UP = { calm: 2300, full: 5900 };
+const UP = { calm: 2100, full: 5900 };
 const DOWN = { calm: 1250, full: 3600 };
 /** Seconds that a change of gears takes, and that lie between two of them. */
 const CHANGE = 0.17;

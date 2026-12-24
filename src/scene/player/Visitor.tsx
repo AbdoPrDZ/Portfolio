@@ -14,7 +14,10 @@ import { isCalm } from "@/scene/motion";
 import { CALM } from "@/scene/people/person";
 import type { Skin } from "@/scene/skins/base";
 import { createMemory } from "./bones";
+import { createDash } from "./dash";
 import { createVisitor } from "./figure";
+import { createFlip } from "./flip";
+import { createLimbs } from "./limbs";
 import { createManner } from "./manner";
 import { createPilot } from "./pilot";
 import { createSkid } from "./skid";
@@ -71,7 +74,7 @@ const passes = (from: number, to: number, at: number) =>
   from <= to ? from < at && at <= to : at > from || at <= to;
 
 type Gait = (typeof GAITS)[number]["name"];
-type Clip = Gait | Exclude<Motion, "walk" | "run" | "slide" | "leap" | "fly">;
+type Clip = Gait | Exclude<Motion, "walk" | "run" | "slide" | "leap" | "flip" | "fly">;
 
 /** The visitor, moved by the simulation and animated by what they do. */
 export function Visitor({ game, skin }: { game: Game; skin: Skin }) {
@@ -82,6 +85,7 @@ export function Visitor({ game, skin }: { game: Game; skin: Skin }) {
     const body = createVisitor(scene, skin.visitor);
     const mixer = new AnimationMixer(body.root);
     const memory = createMemory();
+    const limbs = createLimbs(body.root, memory);
     const actions = {} as Record<Clip, AnimationAction>;
     for (const clip of animations) {
       const action = mixer.clipAction(clip);
@@ -100,7 +104,9 @@ export function Visitor({ game, skin }: { game: Game; skin: Skin }) {
       memory,
       manner: createManner(body.root, memory),
       pilot: createPilot(body.root, memory),
-      skid: createSkid(body.root, memory),
+      dash: createDash(body.root, limbs),
+      skid: createSkid(body.root, limbs),
+      flip: createFlip(body.root, limbs),
       legs: createLegs(),
       trail: createOwnTrail(body.root),
       phase: 0,
@@ -128,7 +134,7 @@ export function Visitor({ game, skin }: { game: Game; skin: Skin }) {
     const { motion, speed } = game.player;
     const driver = motion === "drive" ? game.cars?.driver(game.between) : null;
     const { at, heading } = driver ?? game.player.view(game.between);
-    place.current.position.set(at.x, at.y + lying(figure, motion, delta), at.z);
+    place.current.position.set(at.x, at.y + lying(figure, motion, delta) + game.afloat, at.z);
     place.current.rotation.set(0, heading, 0);
     // So close to the camera, or in front of what they read, the figure would hide the picture. The windows of the
     // cars are dark, so nobody sees who drives, except through an open door.
@@ -146,14 +152,14 @@ export function Visitor({ game, skin }: { game: Game; skin: Skin }) {
     const landed = falling(figure, motion, at.y, delta);
     figure.memory.undo();
     animate(figure, shownFor(figure, motion, delta), speed, delta);
-    const strength = stepOf(figure, before, motion, speed);
+    const strength = stepOf(figure, before, motion, speed, game.player.drift);
     if (strength) game.noises.make("step", at, strength);
     const { visible } = place.current;
     const ground = game.player.grounded ? groundUnder(game, at) : null;
     const trails = () => {
       const left = direction(heading + Math.PI / 2);
       const height = game.world.land?.height ?? (() => at.y);
-      figure.trail.frame(at, left, figure.legs.trail, height, visible);
+      figure.trail.frame(at, left, figure.legs, height, visible);
     };
     if (!visible) return trails();
     figure.manner.frame(
@@ -169,8 +175,12 @@ export function Visitor({ game, skin }: { game: Game; skin: Skin }) {
       },
       delta,
     );
-    const { velocity } = game.player;
+    const { velocity, drift } = game.player;
+    const flash = motion === "run" ? game.player.flash : 0;
+    figure.dash.frame(place.current, { flash, drift, heading, ground }, delta);
     figure.skid.frame(place.current, { slides: motion === "slide", velocity, ground }, delta);
+    const flips = motion === "flip";
+    figure.flip.frame(place.current, { flips, heading, isCalm: isCalm() }, delta);
     figure.pilot.frame(place.current, game.drones?.dressing ?? null, delta);
     trails();
   });
@@ -199,13 +209,16 @@ function falling(
   y: number,
   delta: number,
 ) {
-  const isUp = motion === "jump" || motion === "leap" || motion === "fall";
+  const isUp = motion === "jump" || isLong(motion) || motion === "fall";
   const landed = isUp ? 0 : fall.speed;
   // The last picture may show only a part of a step, so the fastest one counts.
   fall.speed = isUp && delta > 0 ? Math.max(fall.speed, (fall.from - y) / delta) : 0;
   fall.from = y;
   return landed;
 }
+
+/** A jump that began in the air: the second one, and the somersault. */
+const isLong = (motion: Motion) => motion === "leap" || motion === "flip";
 
 /** What is shown for what they do. */
 function shownFor(figure: { since: number }, motion: Motion, delta: number): Motion {
@@ -222,11 +235,14 @@ function stepOf(
   before: number,
   motion: Motion,
   speed: number,
+  drift: number,
 ) {
   const landed = motion === "land" && !figure.lands;
   figure.lands = motion === "land";
   if (landed) return 1.7;
-  const planted = motion !== "leap" && PLANTS.some((plant) => passes(before, figure.phase, plant));
+  // In a jump no foot meets the ground, and in a drift it stays there and slides.
+  const isApart = isLong(motion) || Math.abs(drift) > 0.5;
+  const planted = !isApart && PLANTS.some((plant) => passes(before, figure.phase, plant));
   return planted ? clamp(0.55 + speed / 14, 0.5, 1.2) : 0;
 }
 
@@ -273,7 +289,7 @@ function animate(
   }
   const gait = (name: Clip) => (name === fast.name ? share : name === slow.name ? 1 - share : 0);
   // In a long jump the legs stay as far from each other as in the longest step.
-  if (motion === "leap") {
+  if (isLong(motion)) {
     const wide = figure.phase > 0.25 && figure.phase < 0.75 ? WIDEST + 0.5 : WIDEST;
     figure.phase = (figure.phase + turnPart(figure.phase, wide) * ease(9, delta) + 1) % 1;
   }
@@ -282,7 +298,7 @@ function animate(
   // Who stops takes a moment to find their stand.
   const change = ease(moving ? 13 : motion === "idle" ? 8.5 : 16, delta);
   const stands = (name: Clip) => {
-    if (motion === "leap") return Number(name === "sprint");
+    if (isLong(motion)) return Number(name === "sprint");
     if (motion !== "land") return Number(name === motion);
     return name === "land" ? LANDS.deep : name === "idle" ? 1 - LANDS.deep : 0;
   };

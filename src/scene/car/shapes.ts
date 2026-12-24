@@ -1,8 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color, type Mesh, type Object3D } from "three";
 import type { Skin } from "@/scene/skins/base";
 import { clamp } from "@/sim/space";
-import { partAt, type CarPart } from "./parts";
-import { CORNER, PART } from "./surface";
+import { isInner, partAt, type CarPart } from "./parts";
+import { CORNER, KIND, PART } from "./surface";
 
 /** Paint of this car, mirror, light at the front, light at the back: from 0 to 1. */
 const KINDS: Record<CarPart, [number, number, number, number]> = {
@@ -20,7 +20,24 @@ const KINDS: Record<CarPart, [number, number, number, number]> = {
   signal: [0, 0.4, 0, 0],
   mirror: [0, 1.6, 0, 0],
   glass: [0, 1, 0, 0],
-  leather: [0, 0.25, 0, 0],
+  leather: [0, 0.16, 0, 0],
+  suede: [0, 0, 0, 0],
+  soft: [0, 0.04, 0, 0],
+  roof: [0, 0, 0, 0],
+  carpet: [0, 0, 0, 0],
+  gloss: [0, 0.5, 0, 0],
+  steel: [0, 0.75, 0, 0],
+  belt: [0, 0.06, 0, 0],
+  stitch: [0, 0, 0, 0],
+  speaker: [0, 0.1, 0, 0],
+  glow: [0, 0, 0, 0],
+  button: [0, 0, 0, 0],
+};
+/** What the shader does with some parts besides their colour. */
+const kindOf = (part: CarPart) => {
+  if (part === "grille" || part === "speaker" || part === "glow" || part === "button")
+    return KIND[part];
+  return isInner(part) ? KIND.inner : KIND.none;
 };
 
 const IN_THE_FILE = [
@@ -37,6 +54,8 @@ const IN_THE_FILE = [
   "door-left-far",
   "door-right-far",
   "steering",
+  "core",
+  "cabin",
 ] as const;
 export type CarShape = (typeof IN_THE_FILE)[number] | "blur" | "shade";
 
@@ -156,7 +175,7 @@ export function carShapes(scene: Object3D, { car }: Skin): Record<CarShape, Buff
       const part = partAt(uv!.getX(i));
       colour.set(car.parts[part]).toArray(colours, i * 3);
       parts.set(KINDS[part], i * 4);
-      corners.set([uv!.getY(i), Number(part === "grille")], i * 2);
+      corners.set([uv!.getY(i), kindOf(part)], i * 2);
     }
     const shape = new BufferGeometry();
     shape.setAttribute("position", new BufferAttribute(places, 3));

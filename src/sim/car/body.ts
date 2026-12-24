@@ -11,9 +11,9 @@ import {
   vec,
   type Vec3,
 } from "../space.ts";
+import type { Stage } from "../player/gear.ts";
 import type { Land } from "../world.ts";
 import type { Blocks, Flat } from "./blocks.ts";
-import { createBoost } from "./boost.ts";
 
 /** The model is this much larger than its file, so it looks right beside the people here. */
 export const CAR_SCALE = 1.1;
@@ -48,17 +48,18 @@ const [TAIL, , , NOSE] = ROUNDS;
 export const MOST = (37 * Math.PI) / 180;
 
 /**
- * Metres per second: 122 km/h, and 187 with a boost. The last two of them are on the road and on grass. The owner chose
- * them, first 90 and 130, and then faster.
+ * Metres per second: 112 km/h, 187 with the turbo, and 230 with the extra turbo. In the same order they are on the road
+ * and on grass. The owner chose three speeds, after 90 and 130, and then 122 and 187. With more than 66 the car would
+ * go through thin things between two steps.
  */
-export const PACE = { drive: 34, fast: 38, grass: 23, back: 10, boost: 52, rough: 33 };
-/** For each second. A real car is slower, and feels heavy in the hands of somebody with a keyboard. */
-const PUSH = { gas: 18, boost: 30, brake: 28, roll: 3.4, stop: 33, slows: 8 };
+export const PACE = { road: [31, 52, 64], grass: [22, 33, 41], back: 10 } as const;
+/** For each second, the first three as above. A real car is slower, and feels heavy with a keyboard. */
+const PUSH = { gas: [18, 30, 44], brake: 28, roll: 3.4, stop: 33, slows: 8 } as const;
 /**
  * To the side, in a bend: at speed the wheels turn less, so nobody loses the road by pressing a key. From `from` to
  * `to` metres per second the air presses the car on the road, and it holds better.
  */
-const GRIP = { least: 17, most: 38, from: 15, to: 50 };
+const GRIP = { least: 17, most: 46, from: 15, to: 64 };
 /** How fast the wheels go to where the driver wants them, and back. */
 const HANDS = { turns: 12, back: 15 };
 /**
@@ -112,9 +113,10 @@ export type Pedals = {
   steer: number;
   brake: boolean;
   hand: boolean;
-  fast: boolean;
+  /** 1 asks for the turbo, and 2 for the extra turbo. */
+  fast: Stage;
 };
-export const NO_PEDALS: Pedals = { gas: 0, steer: 0, brake: false, hand: false, fast: false };
+export const NO_PEDALS: Pedals = { gas: 0, steer: 0, brake: false, hand: false, fast: 0 };
 
 /** How strong the wheels mark the ground, from 0 to 1. */
 export type Marks = { front: number; rear: number };
@@ -184,7 +186,8 @@ export function createCarBody(
   let paved = true;
   let locked = false;
   let marks = NO_MARKS;
-  const boost = createBoost();
+  /** 1 while the turbo pushes, and 2 with the extra turbo. It never runs out. */
+  let boost: Stage = 0;
   /** How hard it hit something in the last step, in metres per second. */
   let bump = 0;
   let braking = false;
@@ -295,9 +298,9 @@ export function createCarBody(
     get drifts() {
       return drifts;
     },
-    /** How much of the boost is left, from 0 to 1, and whether it pushes now. */
+    /** Whether it is faster than usual: 1 is the turbo, and 2 the extra turbo. */
     get boost() {
-      return { left: boost.left, on: boost.on };
+      return boost;
     },
     get marks() {
       return marks;
@@ -328,7 +331,7 @@ export function createCarBody(
       state.now = { ...lie(to.at, to.heading), heading: to.heading, steer: 0, rolled, slip: 0 };
       state.before = state.now;
       rest();
-      boost.reset();
+      boost = 0;
     },
 
     /** Moves it along a way that was found to be free. */
@@ -343,7 +346,7 @@ export function createCarBody(
       };
       rest();
       paved = isPaved(to.at);
-      boost.step(false, false);
+      boost = 0;
       speed = to.speed;
       yaw = (speed * Math.tan(to.steer)) / BASE;
       braking = to.brakes;
@@ -359,10 +362,8 @@ export function createCarBody(
         drifts = false;
 
       const isFirm = brake || (hand && !drifts);
-      boost.step(fast && gas > 0 && !isFirm, drifts && Math.abs(now.slip) > 0.2);
-      const own = fast ? PACE.fast : PACE.drive;
-      const [usual, boosted] = paved ? [own, PACE.boost] : [PACE.grass, PACE.rough];
-      const most = boost.on ? boosted : usual;
+      boost = gas > 0 && !isFirm ? fast : 0;
+      const most = (paved ? PACE.road : PACE.grass)[boost];
       locked = hand && !drifts && speed > 2;
 
       const against = gas !== 0 && Math.sign(gas) !== Math.sign(speed) && Math.abs(speed) > 0.4;
@@ -380,7 +381,7 @@ export function createCarBody(
         const [goal, highest] = gas > 0 ? [most * gas, most] : [PACE.back * gas, PACE.back];
         // Less and less push toward the highest speed.
         const part = Math.min(1, 0.25 + (Math.abs(goal - speed) / highest) * 1.4);
-        const engine = boost.on ? PUSH.boost : PUSH.gas;
+        const engine = PUSH.gas[boost];
         const push = Math.max(1, engine * part + slope * Math.sign(gas)) * STEP;
         next = goal > speed ? Math.min(goal, speed + push) : Math.max(goal, speed - push);
       } else {
@@ -396,7 +397,7 @@ export function createCarBody(
 
       const by = speed * STEP;
       const { steer, slip, turn } = drifts
-        ? slides(wanted, hand, gas > 0 ? PUSH.gas : 0)
+        ? slides(wanted, hand, gas > 0 ? PUSH.gas[0] : 0)
         : steers(wanted, by);
 
       // Its rear axle follows the wheels, and everything else follows the rear axle. In a drift the rear swings out.
@@ -446,7 +447,7 @@ export function createCarBody(
 
       const least = !paved && Math.abs(speed) > 1 ? ON_GRASS : 0;
       const slid = clamp(Math.abs(slip) / 0.4, 0, 1) * clamp(speed / 5, 0, 1);
-      const spins = boost.on && speed < 14 ? 0.75 : 0;
+      const spins = boost && speed < 14 ? 0.75 : 0;
       marks = {
         front: Math.max(least, locked ? 0.8 : 0, slid * 0.35),
         rear: Math.max(least, locked ? 0.8 : 0, slid, spins),

@@ -32,12 +32,14 @@ test("a visitor drives, lets the car take them to a district and gets out, with 
   await page.keyboard.down("KeyW");
   await until(page, ({ x, z }) => Math.hypot(x - from.x, z - from.z) > 5);
   await expect(panel(page)).not.toContainText(/^0 km\/h/);
-  // With Shift the store of the boost gets empty, and it fills again.
-  const boost = panel(page).getByRole("meter", { name: "Boost" });
-  await expect(boost).toHaveAttribute("aria-valuenow", "100");
-  await page.keyboard.down("ShiftLeft");
-  await expect.poll(async () => Number(await boost.getAttribute("aria-valuenow"))).toBeLessThan(90);
-  await page.keyboard.up("ShiftLeft");
+  // One click of Shift is the turbo, a second one the extra turbo, and a third one ends it.
+  const speed = (name: string) =>
+    expect(panel(page).getByText(name, { exact: true })).toBeVisible();
+  for (const name of ["Normal", "Turbo", "Extra turbo"]) {
+    await speed(name);
+    await page.keyboard.press("ShiftLeft", { delay: 60 });
+  }
+  await speed("Normal");
   await page.keyboard.up("KeyW");
 
   await page.keyboard.press("Digit6");

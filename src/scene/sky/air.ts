@@ -76,8 +76,11 @@ function createAir() {
       uBeamTo: { value: new Vector3(0, 0, 1) },
       /** From the middle between its two lamps to the left one. */
       uBeamSide: { value: new Vector3(0.7, 0, 0) },
-      /** Its brake lights, the flames of its boost, and 1 while somebody drives. They come from the middle of its rear. */
-      uTail: { value: new Vector3() },
+      /**
+       * Its brake lights, the flames of its boost, 1 while somebody drives, and from 0 to 1 how much of the highest
+       * speed there is. They come from the middle of its rear.
+       */
+      uTail: { value: new Vector4() },
       uTailAt: { value: new Vector3() },
       /** For what is not lit by Three.js: the light of the sky, that of the sun or the moon, and where it is. */
       uAbove: { value: new Vector3() },
@@ -160,7 +163,7 @@ float bothShadows(float near, vec3 at) {
  * lamps, as low beams do. Near the car they are two, and further ahead they become one.
  */
 const BEAM = /* glsl */ `
-uniform vec3 uTail; uniform vec3 uTailAt;
+uniform vec4 uTail; uniform vec3 uTailAt;
 uniform float uBeam; uniform vec3 uBeamAt; uniform vec3 uBeamTo; uniform vec3 uBeamSide;
 vec3 beam(vec3 at, vec3 faces) {
   vec3 middle = at - uBeamAt;
@@ -190,10 +193,11 @@ vec3 tail(vec3 at, vec3 faces) {
   if (dot(middle, middle) > 150.0) return vec3(0.0);
   float behind = 1.0 - smoothstep(-0.35, 0.3, dot(middle, uBeamTo));
   vec3 light = vec3(0.0);
+  vec3 flames = mix(vec3(0.16, 0.42, 1.0), vec3(1.0, 0.36, 0.05), uTail.w);
   for (float lamp = -1.0; lamp < 2.0; lamp += 2.0) {
     vec3 from = middle - uBeamSide * lamp * 0.85;
     light += vec3(1.0, 0.05, 0.025) * uTail.x * behind * glow(from - vec3(0.0, 0.85, 0.0), faces);
-    light += vec3(0.16, 0.42, 1.0) * uTail.y * glow(from - vec3(0.0, 0.34, 0.0) + uBeamTo * 0.4, faces);
+    light += flames * uTail.y * glow(from - vec3(0.0, 0.34, 0.0) + uBeamTo * 0.4, faces);
   }
   return light;
 }

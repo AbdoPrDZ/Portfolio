@@ -71,7 +71,7 @@ test("a button keeps its own keys, and walking goes on after it", async ({ page 
   const help = page.getByRole("button", { name: "How to move" });
   await help.focus();
   await page.keyboard.press("Space");
-  await expect(page.getByText("Run. Click it twice to go much faster")).toBeVisible();
+  await expect(page.getByText("Run. Each further click is faster, up to three")).toBeVisible();
   await untilMotion(page, "idle");
   const start = await place(page);
   await page.keyboard.down("ArrowUp");

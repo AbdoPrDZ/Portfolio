@@ -32,6 +32,7 @@ in the [changelog](CHANGELOG.md).
 - The sun stands where it is at the visitor's local time. Every hour of the day can be chosen.
 - Hills, a fountain, a lake with a waterfall, a long road to the sea with a promenade and a beach, cars to drive, drones to fly, and robots who live in the city.
 - Real sounds, only after the visitor's first action.
+- Settings for graphics, sound and mouse. They stay on the visitor's device.
 - Everything works with the keyboard alone, with sound off and with reduced motion.
 - No tracking, no account, no camera, no microphone, and no server that stores anything about visitors.
 
@@ -75,8 +76,8 @@ through Nginx instead of exposing that port publicly.
 | Key               | On foot                                               | In a car                     | With a drone               |
 | ----------------- | ----------------------------------------------------- | ---------------------------- | -------------------------- |
 | W A S D or arrows | Walk                                                  | Drive and steer              | Fly                        |
-| Shift             | Run. Click twice to go much faster                    | Boost                        | Faster                     |
-| Space             | Jump. Again in the air for a long jump                | Brake, and drift in a bend   | Up                         |
+| Shift             | Run. Each further click is faster, up to three        | Turbo. Twice: extra turbo    | Faster. Twice: turbo       |
+| Space             | Jump. Again in the air: a long one, then a somersault | Brake, and drift in a bend   | Up                         |
 | C                 |                                                       |                              | Down                       |
 | E                 | Use what is in front of you                           | Get out                      | Take the goggles off       |
 | T                 | Talk to the robot                                     |                              |                            |
@@ -87,6 +88,7 @@ through Nginx instead of exposing that port publicly.
 | F                 | In a building: choose a floor or a room               |                              |                            |
 | N                 | Change the time of day                                |                              |                            |
 | M                 | Sound on or off                                       | The same                     | The same                   |
+| O                 | Settings: graphics, sound and mouse                   | The same                     | The same                   |
 | ?                 | Show or hide this list                                | The same                     | The same                   |
 
 On a touch screen there are a stick and buttons.

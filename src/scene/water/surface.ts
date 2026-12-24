@@ -11,7 +11,8 @@ import {
 } from "three";
 import { hills, NOISE } from "@/scene/sky/noise";
 import { air, OPEN_LIGHT } from "@/scene/sky/air";
-import { WASH } from "./shapes";
+import { WASH, WAVES } from "@/city/kit/waves";
+import { WAVES_GLSL } from "./waves";
 
 // All water of the city: what lies still or flows, what falls, and the spray in the air. It has no lamps of its
 // own in the scene: it reads the sun, the sky and the shadows from `air`.
@@ -83,21 +84,44 @@ const still = (uniforms: ReturnType<typeof shared>, isSea = false) =>
       attribute vec4 water; attribute vec2 flow;
       uniform mat4 uFarMatrix;
       varying vec3 vAt; varying vec3 vShade; varying vec4 vWater; varying vec2 vFlow;
+      #ifdef SEA
+      uniform float uTime;
+      /** How much higher than usual the water is here, and how far the last wave has run up the sand. */
+      varying vec2 vWave;
+      ${WAVES_GLSL}
+      #endif
       void main() {
         vAt = position; vWater = water; vFlow = flow;
-        vShade = (uFarMatrix * vec4(position, 1.0)).xyz;
-        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+        #ifdef SEA
+        vWave = vec2(0.0);
+        if (flow.y > 0.5) {
+          vWave = vec2(liftOf(position.x, flow.x, uTime), washAt(position.x, uTime));
+          // Where the sand is higher than the sea, what runs up lies on it.
+          float sand = position.y - water.x + 0.015 + 0.0003 * distance(position, cameraPosition);
+          vAt.y = max(position.y + vWave.x, sand);
+        }
+        #endif
+        vShade = (uFarMatrix * vec4(vAt, 1.0)).xyz;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       ${LIGHT}
       uniform vec2 uFall; uniform vec3 uWader;
       varying vec3 vAt; varying vec3 vShade; varying vec4 vWater; varying vec2 vFlow;
+      #ifdef SEA
+      varying vec2 vWave;
+      ${WAVES_GLSL}
+      #endif
       void main() {
         vec3 toward = vAt - cameraPosition;
         float away = length(toward);
         toward /= away;
         float deep = vWater.x; float foamy = vWater.y;
+        #ifdef SEA
+        vec2 at = vAt.xz;
+        #else
         vec2 at = vAt.xz - vFlow * uTime;
+        #endif
 
         vec3 large = texture2D(uWaves, at * 0.045 + vec2(0.011, 0.007) * uTime).rgb;
         vec3 middle = texture2D(uWaves, at * 0.13 + vec2(-0.019, 0.015) * uTime).rgb;
@@ -112,18 +136,23 @@ const still = (uniforms: ReturnType<typeof shared>, isSea = false) =>
         float rough = texture2D(uWaves, at * 0.0019 + vec2(0.0011, 0.0004) * uTime).b;
         lean = lean * 0.55 * (0.35 + 1.3 * rough) + (swell.xy - 0.5) * 0.75 + (roll.xy - 0.5) * 0.6;
         lean *= 0.36 / (1.0 + away * 0.0045);
-        // Metres from the edge of the water, and the waves that come in. Each one breaks, and its foam stays behind it.
-        float out_ = deep * 15.6;
-        float along = texture2D(uWaves, at * vec2(0.013, 0.004)).b * 2.2 + large.b * 0.35;
-        float run = out_ * 0.075 + uTime * 0.14 + along;
-        float crest = fract(run);
-        float breaks = smoothstep(0.0, 0.05, crest) * smoothstep(0.6, 0.06, crest) * smoothstep(34.0, 9.0, out_);
-        // No wave breaks everywhere at once.
-        breaks *= smoothstep(0.24, 0.62, texture2D(uWaves, at * vec2(0.021, 0.011) + vec2(0.0, uTime * 0.012)).b + 0.12);
-        lean.y -= (smoothstep(0.0, 0.05, crest) - smoothstep(0.05, 0.3, crest)) * 0.3 * smoothstep(48.0, 14.0, out_);
+        // Metres from the shore, and the wave that passes this place: from the foot of its front, over its head, to the
+        // end of its back.
+        float out_ = vFlow.x;
+        vec2 wave = passing(vAt.x, out_ + (middle.b - 0.5) * 1.6, uTime);
+        float front = frontAt(out_);
+        float up_ = wave.x / front;
+        float back = (wave.x - front) / (1.0 - front);
+        float rises = risesAt(vAt.x, out_) * wave.y;
+        float slope = up_ < 1.0 ? 6.0 * up_ * (1.0 - up_) / front : -4.2 * exp(-(wave.x - front) * 4.2);
+        lean.y += clamp(slope * rises * ${(WAVES.high / WAVES.apart).toFixed(5)}, -0.4, 0.85);
+        // It breaks where the water gets flat, from its head down, and its foam stays behind it. Not everywhere at once.
+        float strong = smoothstep(26.0, 11.0, out_) * smoothstep(-1.0, 3.0, out_) * smoothstep(0.35, 0.8, wave.y + (rough - 0.5) * 0.5);
+        float head = smoothstep(0.62 - 0.45 * strong, 1.0, up_) * (1.0 - smoothstep(0.0, 0.1 + 0.3 * strong, back));
+        float breaks = max(head * strong, head * 0.5 * smoothstep(46.0, 24.0, out_));
+        float trail = up_ < 1.0 ? 0.0 : strong * pow(1.0 - clamp(back, 0.0, 1.0), 1.6) * 0.55;
         // After it the water runs up the sand and back.
-        float washes = ${WASH.toFixed(2)} * (0.18 + 0.82 * pow(0.5 + 0.5 * cos(6.2832 * (uTime * 0.14 + along - 0.08)), 1.6));
-        deep += washes;
+        deep += vWave.x + vWave.y;
         #else
         lean *= (0.32 + foamy * 1.1) / (1.0 + away * 0.012);
         #endif
@@ -157,6 +186,11 @@ const still = (uniforms: ReturnType<typeof shared>, isSea = false) =>
         #else
         vec3 body = lit(mix(vec3(0.17, 0.42, 0.42), vec3(0.018, 0.1, 0.14), smoothstep(0.0, 1.7, deep)), 0.6, sun);
         #endif
+        #ifdef SEA
+        // The light shines through the thin head of a wave.
+        float thin = rises * smoothstep(0.25, 0.95, up_) * (1.0 - smoothstep(0.0, 0.22, back));
+        body = mix(body, lit(vec3(0.16, 0.66, 0.58), 0.75, sun), thin * 0.62);
+        #endif
         body += vec3(0.12, 0.55, 0.75) * vWater.w * uNight * (0.45 + 0.35 * large.b);
         vec3 colour = mix(body, seen, mirrors);
         #ifdef SEA
@@ -173,7 +207,9 @@ const still = (uniforms: ReturnType<typeof shared>, isSea = false) =>
         float curls = texture2D(uWaves, at * 0.32 + vec2(0.03, 0.05) * uTime).b * 0.6
           + texture2D(uWaves, at * 0.9 - vec2(0.06, 0.02) * uTime).b * 0.4;
         #ifdef SEA
-        float shore = max(breaks * 0.62, smoothstep(0.09, 0.0, deep) * 0.6) + smoothstep(16.0, 0.0, out_) * 0.1;
+        // Turned and larger once more: otherwise one sees from above that the lace repeats.
+        curls = mix(curls, texture2D(uWaves, turned * 0.083 + vec2(0.02, -0.013) * uTime).b, 0.42);
+        float shore = max(max(breaks * 0.95, trail), smoothstep(0.09, 0.0, deep) * 0.6) + smoothstep(16.0, 0.0, out_) * 0.1;
         // Far out only the highest waves have white heads.
         shore += smoothstep(0.62, 0.8, swell.b * 0.5 + roll.b * 0.5) * 0.2 * smoothstep(420.0, 60.0, away);
         #else
@@ -181,7 +217,7 @@ const still = (uniforms: ReturnType<typeof shared>, isSea = false) =>
         #endif
         #ifdef SEA
         // Dense at the head of a wave, and behind it a thin lace that dissolves.
-        float foam = smoothstep(0.9 - shore, 1.2 - shore * 0.94, curls + 0.28) * (0.62 + 0.38 * smoothstep(0.3, 0.04, crest));
+        float foam = smoothstep(0.9 - shore, 1.2 - shore * 0.94, curls + 0.28) * mix(0.66, 1.0, breaks);
         #else
         float foam = smoothstep(0.98 - foamy * 0.72 - shore, 1.08 - foamy * 0.6 - shore, curls + 0.28);
         #endif

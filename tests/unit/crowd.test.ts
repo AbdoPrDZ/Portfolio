@@ -123,7 +123,7 @@ describe("before a car", () => {
   };
 
   it("they run to the side at every speed, before it is there", () => {
-    for (const speed of [3, 8, 14, PACE.drive, PACE.boost]) {
+    for (const speed of [3, 8, 14, ...PACE.road]) {
       for (const beside of [-1.6, -0.7, 0, 0.4, 1.5]) {
         const one = createCitizen({
           id: 1,

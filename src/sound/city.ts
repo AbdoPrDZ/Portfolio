@@ -1,6 +1,5 @@
 import { plaza } from "@/city/data/plaza";
 import { land } from "@/city/data/land";
-import { fromSea } from "@/city/kit/coast";
 import type { Sound } from "@/lib/audio/bank";
 import type { Game } from "@/sim/game";
 import type { Citizen, Doing } from "@/sim/crowd/citizen";
@@ -10,9 +9,11 @@ import { SPEED, type Motion } from "@/sim/player/player";
 import { PEOPLE } from "@/sim/people";
 import type { Guide } from "@/sim/robot/guide";
 import { clamp, mix, place, toWorld, turnBetween, vec, type Vec3 } from "@/sim/space";
+import { boom, RATE } from "./boom";
 import { createJoints, type MoveId, type Mover } from "./joints";
 import { createVoice, distance, listenerOf, near, side, type Listener, type Voice } from "./place";
 import { Player, toBuffer } from "./player";
+import { createSurf } from "./surf";
 
 /** How loud the parts are, compared with each other. */
 const MIX = {
@@ -23,7 +24,6 @@ const MIX = {
   fountain: 0.55,
   fall: 0.95,
   shore: 0.2,
-  sea: 0.62,
   crowd: 0.24,
   voice: 1.05,
   room: 0.16,
@@ -36,9 +36,11 @@ const MIX = {
   joints: 0.06,
   guide: 0.09,
   turn: 0.022,
-  /** Soles that slide on the ground, and the air at the second speed. */
+  /** Soles that slide on the ground, and the air at the second and the third speed. */
   scrape: 0.16,
   rush: 0.1,
+  /** The air that closes behind somebody at their highest speed. */
+  boom: 0.42,
   water: 0.4,
   splash: 0.6,
   slides: 0.16,
@@ -50,12 +52,12 @@ const HALF = {
   fountain: 13,
   fall: 26,
   shore: 9,
-  sea: 34,
   voice: 3.2,
   step: 3.5,
   doors: 4,
   lift: 3.5,
   motor: 3,
+  boom: 24,
 };
 /** Nobody can follow more than so many people who talk at once. */
 const VOICES = { most: 4, reach: 17, all: 5 };
@@ -72,6 +74,12 @@ const BEGINS: Partial<Record<Motion | Doing, readonly (readonly [MoveId, number,
   leap: [
     ["push", 0, 0.82],
     ["push", 0.03, 1.24],
+  ],
+  // They roll up, and open again.
+  flip: [
+    ["push", 0, 1.1],
+    ["give", 0.06, 1.5],
+    ["push", 0.42, 1.3],
   ],
   slide: [["give", 0, 0.9]],
   sitDown: [["lower", 0.05, 1]],
@@ -99,6 +107,7 @@ export function createCityNoises(ctx: BaseAudioContext, out: AudioNode, sounds: 
   const buffers = new Map(sounds.map((sound) => [sound.id, toBuffer(ctx, sound)]));
   const buffer = (id: string) => buffers.get(id)!;
   const chime = bell(ctx);
+  const blow = toBuffer(ctx, { samples: boom(), rate: RATE });
 
   // In a building the city outside is only a murmur behind the walls, and steps come back from them.
   const wall = ctx.createBiquadFilter();
@@ -120,6 +129,7 @@ export function createCityNoises(ctx: BaseAudioContext, out: AudioNode, sounds: 
 
   const player = new Player(ctx, here);
   const joints = createJoints(ctx, player, here);
+  const surf = createSurf(ctx, player, outside);
   const voice = (id: string, to: AudioNode, slow = 0.5) =>
     createVoice(ctx, player, to, buffer(id), { soft: slow });
   const around = {
@@ -197,17 +207,7 @@ export function createCityNoises(ctx: BaseAudioContext, out: AudioNode, sounds: 
     const [dx, dz] = [ears.at.x - middle.x, ears.at.z - middle.z];
     const share = Math.hypot(dx / lake.wide, dz / lake.long);
     const toShore = Math.max(0, share - 1) * Math.min(lake.wide, lake.long);
-    // The sea is the same water, but it comes in long waves, and it is heard from far away.
-    const toSea = Math.max(0, fromSea([ears.at.x, -ears.at.z]));
-    const swell = 0.6 + 0.28 * Math.sin(at * 0.86) + 0.12 * Math.sin(at * 0.53 + 1.4);
-    around.shore.put(
-      Math.max(
-        MIX.shore * near(toShore, HALF.shore),
-        MIX.sea * swell * near(toSea, HALF.sea) * clamp((230 - toSea) / 90, 0, 1),
-      ),
-      0,
-      at,
-    );
+    around.shore.put(MIX.shore * near(toShore, HALF.shore), 0, at);
     around.frogs.put(MIX.frogs * night * near(toShore, 22), 0, at);
 
     const people = game.crowd.people.filter(
@@ -330,9 +330,11 @@ export function createCityNoises(ctx: BaseAudioContext, out: AudioNode, sounds: 
     const speed = seconds > 0 && isStill ? (turned + looked * 0.6) / seconds : 0;
     joints.turns(MIX.turn, Math.min(speed, 6), at);
     const isSliding = motion === "slide";
-    const part = clamp(own.speed / SPEED.rush, 0, 1);
+    // At the third speed the air is louder and higher than at the second one.
+    const part = clamp(own.speed / SPEED.rush, 0, SPEED.flash / SPEED.rush);
+    const scrapes = isSliding ? 1 : Math.abs(own.drift) * 0.85;
     joints.speeds(
-      { slides: isSliding ? MIX.scrape : 0, rushes: isSliding ? 0 : MIX.rush * own.rush },
+      { slides: MIX.scrape * scrapes, rushes: isSliding ? 0 : MIX.rush * own.rush },
       part,
       at,
     );
@@ -402,14 +404,23 @@ export function createCityNoises(ctx: BaseAudioContext, out: AudioNode, sounds: 
         sinceSlow = 0;
         surroundings(game, ears, at);
       }
-      if (game.world.land) water(ears, at);
+      if (game.world.land) {
+        water(ears, at);
+        surf.follow(game, ears, at);
+      }
       people(game, ears, at);
       machines(game, ears, at);
       swimming(game, seconds, at);
       visitor(game, seconds, at);
     },
-    /** A step of the visitor. A landing is a strong one. */
-    play({ strength, at: spot }: Noise, game: Game, at: number) {
+    /** A step of the visitor. A landing is a strong one. Or the air behind something very fast. */
+    play({ id, strength, at: spot }: Noise, game: Game, at: number) {
+      if (id === "boom") {
+        const ears = listenerOf(game);
+        const loud = MIX.boom * strength * near(distance(spot, ears.at), HALF.boom);
+        single(blow, loud, side(ears, spot), at, mix(1.18, 0.92, strength));
+        return;
+      }
       const ground = groundAt(game, spot);
       const loud = ground === "water" ? MIX.water : MIX.step * (ground === "grass" ? 0.7 : 1);
       const foot = turn % 2 ? -0.06 : 0.06;
@@ -420,7 +431,8 @@ export function createCityNoises(ctx: BaseAudioContext, out: AudioNode, sounds: 
     },
     dispose() {
       const now = ctx.currentTime;
-      for (const one of [...Object.values(around), ...speaking.values(), joints]) one.end(now);
+      for (const one of [...Object.values(around), ...speaking.values(), joints, surf])
+        one.end(now);
     },
   };
 }

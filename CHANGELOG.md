@@ -21,15 +21,29 @@ and the numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0 
   A visitor puts the goggles on, takes the remote and flies it over the whole city: E to begin and to end, C to go down.
 - **Robots can be heard.** Small motors turn in their joints and light plates touch the ground: when the visitor, the people and the
   guides walk, sit down, stand up, jump or turn.
-- **A second speed on foot.** Shift clicked once runs, clicked twice runs much faster, and a third click walks. The legs of the
-  visitor glow and light the street, streaks of light follow them, and both are reflected on the ground. They stop in a slide.
-- **A long jump.** Space pressed again in the air. Both work outside, and not in the buildings.
-- Sounds for the slide, for the air at the second speed and for the long jump.
+- **Three speeds on foot.** Each click on Shift is faster: a run, 21 m/s and 30 m/s. The next click walks again. The legs of the
+  visitor glow and light the street, and streaks of light follow them, blue at the second speed and orange at the third. They stop
+  in a slide, and lean into a **drift** when they turn at that speed.
+- **Three jumps.** Space again in the air is a long jump, and once more a somersault. The fast speeds and these jumps work outside, and
+  not in the buildings.
+- **A burst of light with three waves and a deep blow** when somebody reaches their highest speed: the visitor, a car or a drone. The
+  somersault has it too.
+- Sounds for the slide, the drift, the fast air, the long jump and the somersault.
 - **The sea.** A long road leads from the ring road to a promenade, a beach and a bay in the south. Visitors walk, drive or fly there, sit
   on a bench and look at the waves, or swim out to the buoys. In a car it is the ninth place to choose.
-- **Streaks of light behind the car**: red ones from its lamps and blue ones from its sides, with their reflection on the street.
+- **Waves that rise, break and run up the sand.** They carry swimmers and buoys, and each one is heard when it breaks: the sound of the
+  sea is made in code and follows the waves that are seen.
+- **Streaks of light behind the car**: red ones from its lamps, blue ones from its sides and orange ones with the extra turbo, with their
+  reflection on the street.
+- **Streaks of light behind the drones, and a turbo.** A pilot clicks Shift twice for it. Three of the drones over the city use theirs
+  now and then.
 - Visitors can sit down on couches, armchairs and benches.
-- The cars have a cabin, a steering wheel and doors that open. Visitors get in and out through them.
+- **The cars have an inside**: seats with folds and seams, a bench behind them, a roof, doors with handles and loudspeakers, a console with its
+  levers, pedals and mats. A screen behind the wheel shows speed, engine and gear, and another one a map that turns with the car. A line of
+  light has the colour of the turbo. Visitors get in and out through doors that open.
+- **A screen while the city loads**: a skyline whose windows light up with every part that arrives, and a bar with the real progress.
+- **Settings** (O): quality, sharpness, shadows, streaks of light, pictures per second and full screen; the loudness of the city, of cars and
+  drones and of the robots; the speed of the mouse. They stay on the visitor's device.
 
 ### Changed
 
@@ -40,8 +54,9 @@ and the numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0 
 - The visitor moves with weight: they stand at ease, lean into starts and turns, brake softly, land in their knees, look where the
   camera looks, and put their feet on the slope.
 - People are larger, so they fit the doors and the furniture.
-- **Cars are faster**: 122 km/h instead of 90, and 187 with the boost. The boost lasts 8 seconds instead of 3.
-- Cars have two headlights, and the light of brakes and boost falls on the street.
+- **Cars have three speeds**: 112 km/h, 187 with the turbo and 230 with the extra turbo, instead of 90 and 130. The turbo does not run
+  out any more.
+- Cars have two headlights, and the light of brakes and turbo falls on the street.
 - Swimmers lie in the water and not above it.
 - Replaced the browser icon with the supplied monogram.
 
@@ -50,6 +65,7 @@ and the numbers follow [Semantic Versioning](https://semver.org/). Before 1.0.0 
 - The street could be seen through the floor of an open car.
 - Steps were silent while looking through the own eyes.
 - A car could get stuck between a lamp and a bush on the squares.
+- Somebody very fast could jump out of the city from the mountain in the north.
 
 ## [0.1.0] - 2026-12-23
 

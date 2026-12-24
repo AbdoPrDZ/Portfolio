@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { browserVoice } from "@/lib/speech/browser-voice";
 import type { Game } from "@/sim/game";
 import { useHud } from "@/store/hud";
+import { useSettings } from "@/store/settings";
 
 const KEY = "prs-land.voice";
 
@@ -34,7 +35,10 @@ export function useVoice(game: Game) {
     const guide = game.guide;
     const line = guide?.speech.current;
     if (!voice || !isOn || !guide || !line?.text || line.id !== id || document.hidden) return;
-    voice.read(line, guide.building.robot.voice, {
+    // Another volume is heard with the next line.
+    const { all, voices } = useSettings.getState().volume;
+    const style = { ...guide.building.robot.voice, volume: all * voices };
+    voice.read(line, style, {
       began: () => guide.speech.hold(line.id),
       ended: () => guide.speech.release(line.id),
     });

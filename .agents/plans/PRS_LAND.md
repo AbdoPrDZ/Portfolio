@@ -458,6 +458,15 @@ Files: `src/scene/skins/final.ts`, `src/scene/materials/`, `src/city/kit/` (`mod
   `skid.ts`.
 - 19.1k Faster cars with a longer boost and streaks of light (decision 43): `src/sim/car/body.ts`, `boost.ts`, `src/scene/car/streaks.ts`.
 - 19.1l The sea and the road to it (decision 44): `src/city/kit/coast.ts`, `terrain.ts`, `streets.ts`, `roads.ts`, `src/scene/water/`.
+- 19.1m Three speeds and three jumps on foot, with a drift (decision 45): `src/sim/player/gear.ts`, `player.ts`, `src/scene/player/dash.ts`,
+  `flip.ts`.
+- 19.1n Three speeds for the car without a limit (decision 46): `src/sim/car/body.ts`, `src/ui/hud/CarPanel.tsx`.
+- 19.1o Orange light, bursts and waves for the third speed, streaks and turbo for the drones (decisions 47 to 49): `src/scene/sonic.ts`,
+  `src/scene/drone/trails.ts`, `src/sim/drone/`, `src/sound/boom.ts`.
+- 19.1p Waves that carry, and the sound of the sea (decision 50): `src/city/kit/waves.ts`, `src/scene/water/`, `src/sound/surf.ts`.
+- 19.1q The inside of the cars (decision 51): `scripts/lib/car-cabin.ts`, `car-solids.ts`, `src/scene/car/screens.ts`, `seats.ts`.
+- 19.1r A screen with the progress while the city loads (decision 52): `src/store/loading.ts`, `src/ui/loading/`, `src/scene/Prepare.tsx`.
+- 19.1s Settings for graphics, sound and mouse (decision 53): `src/store/settings.ts`, `src/ui/settings/`.
 - 19.2 Asset pipeline: compressed models and textures, several detail levels, a licence record for each file.
 - 19.3 Quality levels that adapt to the computer.
 - 19.4 Compare with the approved look, side by side.

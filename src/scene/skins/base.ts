@@ -90,7 +90,24 @@ export type Skin = {
   };
   signs: { panel: string; text: string; accent: string; accentText: string };
   /** The paint of each car, and what everything else on it is made of. */
-  car: { paints: string[]; parts: Record<CarPart, string> };
+  car: {
+    paints: string[];
+    parts: Record<CarPart, string>;
+    /** The two screens before the driver. `turbo` and `extra` are the colours of the light behind the car. */
+    screen: Record<
+      | "ground"
+      | "text"
+      | "quiet"
+      | "line"
+      | "turbo"
+      | "extra"
+      | "land"
+      | "road"
+      | "house"
+      | "water",
+      string
+    >;
+  };
   /** The drone that a visitor flies, those of the city, what all of them are made of, and what a pilot wears. */
   drone: {
     own: string;
@@ -275,7 +292,30 @@ export const baseSkin: Skin = {
       signal: "#b4480a",
       mirror: "#5a6673",
       glass: "#0a1119",
-      leather: "#7d3f1f",
+      leather: "#74492f",
+      suede: "#34353a",
+      soft: "#4b4c50",
+      roof: "#8d8b86",
+      carpet: "#3a3a3d",
+      gloss: "#101216",
+      steel: "#8b929b",
+      belt: "#232428",
+      stitch: "#e6bd8c",
+      speaker: "#2b2d31",
+      glow: "#22b8ff",
+      button: "#dfe9f5",
+    },
+    screen: {
+      ground: "#05080e",
+      text: "#f2f7ff",
+      quiet: "#8fa3bd",
+      line: "#22344d",
+      turbo: "#22b8ff",
+      extra: "#ff7a1a",
+      land: "#0f1a29",
+      road: "#5b7290",
+      house: "#26384f",
+      water: "#124a73",
     },
   },
   robot: {

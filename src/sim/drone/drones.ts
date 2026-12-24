@@ -1,6 +1,7 @@
 import type { Offer } from "../interaction/offers.ts";
 import { STEP } from "../loop.ts";
 import type { Noises } from "../noises.ts";
+import { createGear, type Stage } from "../player/gear.ts";
 import type { Player } from "../player/player.ts";
 import { clamp, groundDistance, headingTo, soft, turnBetween, type Vec3 } from "../space.ts";
 import type { Land, Solid } from "../world.ts";
@@ -11,7 +12,7 @@ import { createWay, type Way } from "./way.ts";
 /** What the city knows about the air over its streets. */
 export type AirTraffic = {
   /** Closed ways on which drones fly by themselves. */
-  ways: { id: string; points: Vec3[]; speed: number; hasCargo: boolean }[];
+  ways: { id: string; points: Vec3[]; speed: number; turbo?: number; hasCargo: boolean }[];
   /** Where a drone waits for somebody. `stand` holds the goggles and the remote. */
   pads: { id: string; at: Vec3; heading: number; stand: Vec3 }[];
   /** What nobody flies through: boxes, and the crowns of the trees. */
@@ -20,7 +21,16 @@ export type AirTraffic = {
 };
 
 /** One that works in the city, always on the same way. */
-export type CityDrone = { id: string; way: Way; speed: number; hasCargo: boolean; starts: number };
+export type CityDrone = {
+  id: string;
+  way: Way;
+  hasCargo: boolean;
+  speed: number;
+  turbo?: number;
+  /** Metres on its way, and seconds of its time, at which it began. */
+  starts: number;
+  early: number;
+};
 export type OwnDrone = {
   id: string;
   flight: Flight;
@@ -31,6 +41,7 @@ export type OwnDrone = {
   goes: Return | null;
 };
 type Return = { from: Vec3; over: number; part: 0 | 1 | 2; since: number };
+type Shift = { runs: boolean; faster: boolean };
 
 /** What the visitor does: puts the goggles on, or sees through them. */
 export type FlyState = "gears" | "flies";
@@ -42,6 +53,26 @@ export type FlyState = "gears" | "flies";
 export const GEARS = { all: 2.1, puts: 0.75, dark: 0.22, off: 0.16 };
 /** From so far away somebody can take the goggles from the stand. */
 const REACH = 1.9;
+/** Those of the city that have a turbo use it for some seconds, again and again. */
+const TURBO = { lasts: 6, every: 23 };
+
+/** How far one of the city has come after some seconds, how fast it is, and how much of that is its turbo. */
+export function paceOf({ speed, turbo }: Pick<CityDrone, "speed" | "turbo">, seconds: number) {
+  if (!turbo) return { metres: seconds * speed, speed, rush: 0 };
+  const { lasts, every } = TURBO;
+  const more = turbo - speed;
+  const rounds = Math.floor(seconds / every);
+  const now = Math.min(seconds - rounds * every, lasts);
+  // It gets faster and slower again as softly as a wave.
+  const gone = now / 2 - (lasts / (4 * Math.PI)) * Math.sin((2 * Math.PI * now) / lasts);
+  const rush = Math.sin((Math.PI * now) / lasts) ** 2;
+  return {
+    metres: seconds * speed + (rounds * (lasts / 2) + gone) * more,
+    speed: speed + more * rush,
+    rush,
+  };
+}
+
 /** When it starts it rises so far by itself. */
 const RISES = 1.75;
 /** Metres over the plaza at which a drone goes home, above every roof, and its speeds there. */
@@ -62,7 +93,8 @@ export function createDrones(
   const city: CityDrone[] = ways.map(({ points, ...one }, i) => {
     const way = createWay(points);
     // Nobody sees them all at the beginning of their ways.
-    return { ...one, way, starts: ((i * 0.618) % 1) * way.length };
+    const part = (i * 0.618) % 1;
+    return { ...one, way, starts: part * way.length, early: part * TURBO.every };
   });
   const own: OwnDrone[] = pads.map(({ id, at, heading, stand }) => {
     const home = { at: { ...at, y: at.y + DRONE.stands }, heading };
@@ -70,6 +102,8 @@ export function createDrones(
   });
 
   let mine: OwnDrone | null = null;
+  /** Shift: as usual, fast, or with the turbo. */
+  const gear = createGear();
   let state: FlyState = "gears";
   let since = 0;
   /** Where the visitor stands while they fly. */
@@ -197,9 +231,12 @@ export function createDrones(
       return calm;
     },
 
-    /** How one of the city stands in the air. */
-    pose({ way, speed, starts }: CityDrone, between = 1) {
-      return way.pose(starts + (was + (time - was) * between) * speed, calm ? 0 : speed);
+    /** Where one of the city is on its way, and how it stands in the air there. */
+    pose(drone: CityDrone, between = 1) {
+      const seconds = drone.early + was + (time - was) * between;
+      const { metres, speed, rush } = paceOf(drone, seconds);
+      const at = drone.starts + metres;
+      return { ...drone.way.pose(at, calm ? 0 : speed), metres: at, speed, rush };
     },
 
     offers(): Offer[] {
@@ -228,8 +265,8 @@ export function createDrones(
       was = time;
       for (const { flight } of own) flight.begin();
     },
-    /** One step. `heading` is where the camera looks. */
-    step(wish: Wish) {
+    /** One step. `heading` is where the camera looks. Shift is held while it `runs`, and `faster` is a press of it. */
+    step({ move, rise, heading, runs, faster }: Omit<Wish, "gear"> & Shift) {
       if (!calm) time += STEP;
       for (const drone of own) if (drone.goes) goHome(drone, drone.goes);
       if (!mine) return;
@@ -253,13 +290,20 @@ export function createDrones(
           state = "flies";
           since = 0;
           flight.stop();
+          gear.reset();
         }
         return;
       }
       player.sit(feet, "fly");
       flight.power(1);
       // In the first moment the camera still finds its place.
-      flight.fly(since < 0.15 ? { ...HOVERS, heading: flight.view().heading } : wish);
+      const moves = rise !== 0 || Math.hypot(move.x, move.y) >= 0.05;
+      const asks = gear.step({ pressed: faster, runs, moves }, 2) as Stage;
+      flight.fly(
+        since < 0.15
+          ? { ...HOVERS, heading: flight.view().heading }
+          : { move, rise, heading, gear: asks },
+      );
       sinceKnock += STEP;
       if (flight.bump > 1.2 && sinceKnock > 0.3) {
         noises.make("knock", flight.at, clamp(flight.bump / 30, 0.05, 0.5));

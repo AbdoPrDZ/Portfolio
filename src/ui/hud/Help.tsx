@@ -20,6 +20,8 @@ export function Help({ children }: { children: ReactNode }) {
     hud.drive ? hud.speed > 15 : hud.flight ? hud.flight.speed > 15 : hud.moved,
   );
   const [isOpen, setOpen] = useState(hasRoom);
+  /** The settings stand at the same place. */
+  const isCovered = useHud((hud) => hud.setting);
   /** The visitor opened it by hand, so only they close it. */
   const [isAsked, setAsked] = useState(false);
   /** They know the way of moving that they have seen before. */
@@ -46,7 +48,7 @@ export function Help({ children }: { children: ReactNode }) {
     <>
       <section
         id={panel}
-        hidden={!isOpen}
+        hidden={!isOpen || isCovered}
         aria-label={words.help.title}
         className="mb-2 max-w-[calc(100vw-2rem)] rounded-2xl bg-navy/80 px-4 py-3.5 text-sm backdrop-blur-sm"
       >

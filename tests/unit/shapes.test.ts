@@ -1,13 +1,15 @@
 import { readFileSync } from "node:fs";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { Box3, Vector3, type BufferGeometry, type Mesh } from "three";
+import { Box3, Raycaster, Vector3, type BufferGeometry, type Mesh } from "three";
 import { describe, expect, it } from "vitest";
 import { STREET_SIZES } from "@/city/kit/land";
 import { PLANTS, VERSIONS, type Plant } from "@/scene/foliage/shapes";
 import { exhibitTexts } from "@/content/exhibits/index";
 import type { ShowOf } from "@/content/schema";
 import { floats, type CarPart } from "@/scene/exhibits/car/parts";
+import { DASH, STEERING } from "@/scene/car/seats";
 import { CAR, CAR_SCALE } from "@/sim/car/body";
+import { EYES } from "@/sim/car/cars";
 import { simplify, type Shape } from "../../scripts/lib/simplify";
 import { turned } from "../../scripts/lib/turned";
 
@@ -162,6 +164,52 @@ describe("the car in the file", () => {
       expect(max.x - min.x).toBeLessThan(0.35);
       expect(max.y * CAR_SCALE).toBeCloseTo(CAR.wheels.radius, 1);
     }
+  });
+
+  it("has an inside that fits into it, and room for the eyes of its driver", async () => {
+    const { scene } = await new GLTFLoader().parseAsync(fileOf("car.glb"), "");
+    scene.updateMatrixWorld(true);
+    const [body, cabin, steering] = ["body", "cabin", "steering"].map((name) => {
+      const mesh = scene.getObjectByName(name) as Mesh;
+      return { mesh, box: new Box3().setFromObject(mesh) };
+    });
+    // The doors, which are parts of their own, make the car wider than its body is between them.
+    expect(body!.box.containsBox(cabin!.box)).toBe(true);
+    // Nobody pays for it but who sees it.
+    expect(cabin!.mesh.geometry.index!.count / 3).toBeLessThan(42_000);
+
+    // What the driver sees first straight ahead is far away: no part of the car hangs before their eyes.
+    const eyes = new Vector3(EYES.x, EYES.y, EYES.z).divideScalar(CAR_SCALE);
+    const { position } = cabin!.mesh.geometry.attributes;
+    let nearest = Infinity;
+    const point = new Vector3();
+    for (let i = 0; i < position!.count; i++)
+      nearest = Math.min(nearest, point.fromBufferAttribute(position!, i).distanceTo(eyes));
+    expect(nearest).toBeGreaterThan(0.13);
+    const ray = new Raycaster(eyes, new Vector3(0, 0, 1), 0, 1.6);
+    for (const [x, y] of [
+      [0, 0],
+      [0, 0.12],
+      [0.25, 0.05],
+      [-0.6, 0.05],
+      [0, -0.12],
+    ] as const) {
+      ray.ray.direction.set(x, y, 1).normalize();
+      expect(ray.intersectObject(cabin!.mesh), `${x} ${y}`).toEqual([]);
+    }
+
+    // The wheel turns before the instruments, and its middle does not hide them.
+    const { at, size } = DASH.cluster;
+    expect(steering!.box.max.x).toBeCloseTo(STEERING.radius, 1);
+    expect(at[2]).toBeGreaterThan(STEERING.at[2] + 0.05);
+    expect(size[0] / 2).toBeLessThan(STEERING.radius);
+    expect(at[0]).toBeCloseTo(STEERING.at[0]);
+    ray.ray.direction
+      .set(...at)
+      .sub(eyes)
+      .normalize();
+    ray.far = eyes.distanceTo(new Vector3(...at)) - 0.01;
+    expect(ray.intersectObject(cabin!.mesh)).toEqual([]);
   });
 });
 

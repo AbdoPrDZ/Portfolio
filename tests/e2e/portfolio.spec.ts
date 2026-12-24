@@ -1,8 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
-import axe from "axe-core";
+import { expect, test } from "@playwright/test";
 import { assets } from "../../src/content/assets.ts";
 import { projects, shownProjects } from "../../src/content/projects/index.ts";
-import { enter } from "./support/view";
+import { accessibilityProblems, enter } from "./support/view";
 
 const PHONE = { width: 360, height: 740 };
 const PAGES = [
@@ -14,17 +13,6 @@ const PAGES = [
   "/portfolio/realtime-packages",
   "/credits",
 ];
-
-/** The WCAG 2.2 A and AA problems that can be found without a person. */
-async function accessibilityProblems(page: Page) {
-  await page.evaluate(axe.source);
-  return page.evaluate(async () => {
-    const { violations } = await (window as unknown as { axe: typeof axe }).axe.run({
-      runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
-    });
-    return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(" | ")}`);
-  });
-}
 
 for (const [size, viewport] of [
   ["a computer", { width: 1280, height: 800 }],

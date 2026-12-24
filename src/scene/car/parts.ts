@@ -18,10 +18,24 @@ export const CAR_PARTS = [
   "signal",
   "mirror",
   "glass",
+  // From here on it is the inside.
   "leather",
+  "suede",
+  "soft",
+  "roof",
+  "carpet",
+  "gloss",
+  "steel",
+  "belt",
+  "stitch",
+  "speaker",
+  "glow",
+  "button",
 ] as const;
 export type CarPart = (typeof CAR_PARTS)[number];
+/** The parts that only somebody inside sees, or through an open door. */
+export const isInner = (part: CarPart) => CAR_PARTS.indexOf(part) >= CAR_PARTS.indexOf("leather");
 
-const COUNT = 16;
+const COUNT = 32;
 export const partPlace = (part: CarPart) => (CAR_PARTS.indexOf(part) + 0.5) / COUNT;
 export const partAt = (place: number) => CAR_PARTS[Math.floor(place * COUNT)]!;

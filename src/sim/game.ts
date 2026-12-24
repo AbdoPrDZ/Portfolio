@@ -1,4 +1,5 @@
 import { createCamera, NO_LOOK, type Look } from "./camera/camera.ts";
+import { waveAt } from "../city/kit/waves.ts";
 import type { DistrictId } from "../city/schema.ts";
 import { words } from "../content/words.ts";
 import { createCars } from "./car/cars.ts";
@@ -17,14 +18,25 @@ import { createMemory, type Memory } from "./robot/speech.ts";
 import { createClock, type Clock } from "./sky/clock.ts";
 import { createPlayer, NO_INTENT, type Intent } from "./player/player.ts";
 import { createRest } from "./player/rest.ts";
-import { floorAt } from "./player/walker.ts";
+import { FLOATS, floorAt } from "./player/walker.ts";
 import { createStreaming } from "./streaming/streaming.ts";
-import { groundDistance, headingTo, place, turnBetween, vec, type Vec3 } from "./space.ts";
+import {
+  groundDistance,
+  headingTo,
+  place,
+  soft,
+  toPlan,
+  turnBetween,
+  vec,
+  type Vec3,
+} from "./space.ts";
 import { whereIs, type Where } from "./where.ts";
 import { createWorld } from "./world.ts";
 
 /** So much of the picture belongs to somebody who puts their goggles on, in metres. */
 const PILOT = { width: 2.6, depth: 0.7, height: 2.3 };
+/** In water that is less deep people stand on the ground, and no wave carries them. In metres. */
+const STANDS = 0.9;
 
 /** What the visitor asks for in one picture. */
 export type Input = { intent: Intent; look: Look };
@@ -140,13 +152,14 @@ export async function createGame(
     drones?.step({
       move: wish.move,
       rise: Number(wish.brake) - Number(wish.sink),
-      fast: wish.run,
+      runs: wish.run,
+      faster: wish.faster,
       heading: camera.heading,
     });
     if (rest.holds) rest.step(wish);
-    // In a room and in a cabin the second speed would only lead into walls.
+    // In a room and in a cabin more than a run would only lead into walls.
     else if (!cars?.holds && !drones?.holds)
-      player.step(wish, camera.heading, game.where || game.cabin ? 1 : 2);
+      player.step(wish, camera.heading, game.where || game.cabin ? 1 : 3);
     jump = faster = false;
     exhibits.step(visitor.at);
     const { cabin, reading } = game;
@@ -270,8 +283,20 @@ export async function createGame(
     camera.cut(flies ? mine!.flight.view().heading : player.view().heading, flies);
   }
 
+  const { land } = world;
   const game = {
     level,
+    /** Seconds since the city began: they move the sea. For somebody who asked for less movement it stands still. */
+    time: 0,
+    calm: false,
+    /** How much higher the sea is at a place now, because of its waves, in metres. */
+    wave: (at: Vec3) => (land ? waveAt(toPlan(at), game.time) : 0),
+    /** How far the waves carry the visitor, while they swim, in metres. */
+    get afloat() {
+      const { deep } = player;
+      if (deep < STANDS) return 0;
+      return game.wave(player.view(game.between).at) * soft((deep - STANDS) / (FLOATS - STANDS));
+    },
     /** The time of day in the city. */
     clock,
     world,
@@ -312,6 +337,7 @@ export async function createGame(
       jump ||= input.intent.jump;
       faster ||= input.intent.faster;
       game.between = loop.advance(seconds);
+      if (!loop.paused && !game.calm) game.time += Math.min(seconds, 0.1);
       streaming.frame(seconds, {
         at: eye().at,
         building: drones?.flies ? null : (game.where?.building.layout.building.id ?? null),
@@ -331,6 +357,7 @@ export async function createGame(
               heading,
               speed: flight.speed,
               lift: 0,
+              rush: flight.rush,
               // Its camera hangs before it and stays level: only a little of its movement is felt.
               eyes: { at, heading, pitch: pitch * 0.3, roll: roll * 0.55 },
               aside: game.halted ? 0 : input.intent.move.x,
@@ -347,11 +374,11 @@ export async function createGame(
         camera.frame(
           Math.min(seconds, 0.1),
           {
-            at: view.at,
+            at: { ...view.at, y: view.at.y + game.afloat },
             heading: view.heading - aside,
             speed: car ? Math.abs(car.speed) : player.speed,
             lift: player.lift(game.between),
-            rush: car ? Number(car.boost.on) : player.rush * 0.8,
+            rush: car ? car.boost * 0.8 : player.rush * 0.7 + player.flash * 0.7,
             eyes: cars?.eyes(game.between),
           },
           game.halted ? NO_LOOK : input.look,

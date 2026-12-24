@@ -90,7 +90,7 @@ export const assets: Asset[] = [
     terms: "https://creativecommons.org/licenses/by/4.0/",
     date: "2026-12-23",
     changes:
-      "The names, the logos and unseen parts are taken out, and about a hundredth of the triangles is left. The colours, the paint, the tyres, the wider wheel arches, the grilles, the light, the cabin with its steering wheel and the doors that open are our own. No car maker has a part in this city.",
+      "The names, the logos and unseen parts are taken out, and about a hundredth of the triangles is left. The colours, the paint, the tyres, the wider wheel arches, the grilles, the light, the doors that open and everything inside, with its steering wheel and its screens, are our own. No car maker has a part in this city.",
   },
   {
     name: "The sounds of the cars",

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { Trip } from "@/sim/car/cars";
 import type { ElevatorState } from "@/sim/elevator/elevator";
 import type { Goal } from "@/sim/nav/finder";
+import type { Stage } from "@/sim/player/gear";
 import type { GuideState, Mode } from "@/sim/robot/guide";
 
 /** Where the thumb started and where it is now, in pixels of the page. */
@@ -62,6 +63,10 @@ type Hud = {
   goal: Goal | null;
   /** The list of floors is open. */
   choosing: boolean;
+  /** The settings are open. */
+  setting: boolean;
+  /** Pictures in a second and their size, while the visitor wants to see it. */
+  rate: { rate: number; size: string } | null;
   /** They have walked a little, so they know how. */
   moved: boolean;
   /** The elevator that they stand in. */
@@ -70,8 +75,8 @@ type Hud = {
   drive: Drive | null;
   /** How fast it goes, in kilometres an hour. */
   speed: number;
-  /** What is left of its boost, in percent, in steps of four: finer ones nobody sees. */
-  boost: number;
+  /** 1 with its turbo, and 2 with the extra turbo. */
+  boost: Stage;
   /** The drone that they fly, once they see what it sees. */
   flight: Flying | null;
   /** For a moment nothing is seen, because the goggles of a drone go on or come off. */
@@ -99,11 +104,13 @@ export const useHud = create<Hud>(() => ({
   here: null,
   goal: null,
   choosing: false,
+  setting: false,
+  rate: null,
   moved: false,
   cabin: null,
   drive: null,
   speed: 0,
-  boost: 100,
+  boost: 0,
   flight: null,
   dark: false,
   reading: null,

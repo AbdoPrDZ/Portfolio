@@ -2,6 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo } from "react";
+import { SHARP, useSettings } from "@/store/settings";
 import { createSharpness } from "./sharpness";
 
 /** Points for each point of the screen. More than this nobody sees while they move. */
@@ -11,10 +12,14 @@ const STARTS = 2;
 
 /** How sharp the next picture is. */
 function createKeeper() {
-  const sharpness = createSharpness(Math.min(SHARPEST, Math.max(1, devicePixelRatio)));
+  const most = Math.min(SHARPEST, Math.max(1, devicePixelRatio));
+  const sharpness = createSharpness(most);
   let time = 0;
   return (seconds: number) => {
     time += seconds;
+    // Whoever has chosen it gets always the same.
+    const { sharp } = useSettings.getState();
+    if (sharp !== "auto") return most * SHARP[sharp];
     return time < STARTS ? sharpness.now : sharpness.frame(seconds);
   };
 }

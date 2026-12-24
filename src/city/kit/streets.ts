@@ -722,7 +722,10 @@ function lakePlace({ city }: Ground): Place {
 /** Where the border stands beside the road to the sea, to the west and to the east of its middle. */
 const SIDE_OF_SEA = land.sea.border.half + 2;
 
-/** Higher than a jump, and deeper than the sea. */
+/** Higher than three jumps from a hill above it. What is seen of the hedge is much lower. */
+export const HEDGE_STOPS = 30;
+
+/** Higher than three jumps from the beach, and deeper than the sea. */
 const unseenWall = (at: Point, long: number, heading: number): Solid => ({
   kind: "barrier",
   at: { ...toWorld(at), y: -3 },
@@ -1038,8 +1041,8 @@ export function landSolids(places: Place[]): Solid[] {
       objects.flatMap(({ role, at, heading, size = 1 }): Solid[] => {
         const { width, depth, height, stops } = STREET_SIZES[role];
         if (role === "basin") return fountainSolids(at);
-        // Higher than anybody can jump.
-        if (role === "hedge") return [block(vec(at.x, at.y - 2, at.z), size, 10, depth, heading)];
+        if (role === "hedge")
+          return [block(vec(at.x, at.y - 2, at.z), size, HEDGE_STOPS, depth, heading)];
         if (stops === false) return [];
         if (stops)
           return [block(at, stops.width * size, stops.height, stops.width * size, heading)];

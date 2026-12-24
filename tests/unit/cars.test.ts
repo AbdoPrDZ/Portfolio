@@ -1,5 +1,4 @@
 import { createBlocks, type Blocks } from "@/sim/car/blocks";
-import { BOOST, createBoost } from "@/sim/car/boost";
 import { CAR, createCarBody, DRIFT, NO_PEDALS, PACE, ROUND, type Pedals } from "@/sim/car/body";
 import { STEP } from "@/sim/loop";
 import type { StopId } from "@/city/kit/roads";
@@ -168,7 +167,7 @@ describe("driving", () => {
     const { body } = cars.mine!;
     hold(game, { y: 1 }, 1.2);
     expect(body.speed).toBeGreaterThan(12);
-    expect(body.speed).toBeLessThanOrEqual(PACE.drive + 0.01);
+    expect(body.speed).toBeLessThanOrEqual(PACE.road[0] + 0.01);
     hold(game, { y: -1 }, 1.6);
     expect(body.speed).toBeLessThan(2);
     hold(game, { y: -1 }, 1.5);
@@ -199,34 +198,54 @@ describe("driving", () => {
     return { game, body: cars.mine!.body };
   }
 
-  it("goes much faster with a boost", async () => {
+  it("goes much faster with the turbo", async () => {
     const { game, body } = await onTheStreet();
     let fastest = 0;
     hold(game, { y: 1, run: true }, 4, () => (fastest = Math.max(fastest, body.speed)));
-    expect(fastest).toBeGreaterThan(PACE.fast + 3);
-    expect(fastest).toBeLessThanOrEqual(PACE.boost);
-    expect(body.boost.left).toBeLessThan(0.6);
+    expect(fastest).toBeGreaterThan(PACE.road[0] + 7);
+    expect(fastest).toBeLessThanOrEqual(PACE.road[1]);
   });
 
-  it("has a boost for eight seconds, and then fills it again", () => {
-    const boost = createBoost();
-    const step = (wants: boolean, seconds: number) => {
-      let [burns, times] = [0, 0];
-      for (let i = 0; i < seconds / STEP; i++) {
-        const was = boost.on;
-        boost.step(wants, false);
-        if (boost.on) burns += STEP;
-        if (boost.on && !was) times += 1;
-      }
-      return { burns, times };
+  /** At the beginning of the longest straight street. */
+  async function onTheLongStreet() {
+    const { game, cars } = await inCar("b");
+    const { body } = cars.mine!;
+    body.put({ at: vec(-218, 0, 0), heading: Math.PI / 2 });
+    return { game, cars, body };
+  }
+
+  it("has three speeds: one click is the turbo, two are the extra turbo, and three end it", async () => {
+    const { game, body } = await onTheLongStreet();
+    const click = (seconds: number) => {
+      hold(game, { y: 1, faster: true }, STEP);
+      hold(game, { y: 1 }, seconds);
     };
-    // The key is held all the time: it runs empty once, and does not begin again and again.
-    const { burns, times } = step(true, BOOST.lasts + 5);
-    expect(burns).toBeCloseTo(8, 1);
-    expect(times).toBe(1);
-    const { left } = boost;
-    step(false, 3);
-    expect(boost.left).toBeCloseTo(left + 3 / BOOST.fills, 1);
+    hold(game, { y: 1 }, 1);
+    expect(body.boost).toBe(0);
+    click(0.2);
+    expect(body.boost).toBe(1);
+    click(2.4);
+    expect(body.boost).toBe(2);
+    // The straight street is long enough to reach it.
+    expect(body.speed).toBeGreaterThan(PACE.road[1] + 5);
+    expect(body.speed).toBeLessThanOrEqual(PACE.road[2]);
+    click(0.1);
+    expect(body.boost).toBe(0);
+  });
+
+  it("keeps the extra turbo for as long as the driver wants", async () => {
+    const { game, body } = await onTheLongStreet();
+    for (let i = 0; i < 2; i++) {
+      hold(game, { y: 1, faster: true }, STEP);
+      hold(game, { y: 1 }, STEP);
+    }
+    // Sooner or later it stands at a wall, and the driver still gives gas.
+    hold(game, { y: 1 }, 40, () => expect(body.boost).toBe(2));
+    // Without gas it rests, and with gas it goes on.
+    hold(game, {}, 0.1);
+    expect(body.boost).toBe(0);
+    hold(game, { y: 1 }, 0.1);
+    expect(body.boost).toBe(2);
   });
 
   it("stops on its line with the handbrake", async () => {
@@ -259,6 +278,7 @@ describe("driving", () => {
       // Two of them begin at the sea.
       const id = seed > 4 ? "sea" : level.traffic!.roads.parking[seed]!.id;
       const { game, cars } = await inCar(id);
+      let fastest = 0;
       for (let round = 0; round < 26; round++) {
         const wish = {
           x: Math.sign(random() - 0.5) * Number(random() < 0.55),
@@ -266,7 +286,13 @@ describe("driving", () => {
           run: random() < 0.4,
           jump: random() < 0.3,
         };
-        hold(game, wish, 0.6 + random() * 3, () => expectClean(game, `round ${round}`));
+        // Some of them click for the turbo and the extra turbo.
+        for (let clicks = Math.floor(random() * 3); clicks > 0; clicks--)
+          hold(game, { ...wish, run: false, faster: true }, STEP * 2);
+        hold(game, wish, 0.6 + random() * 3, () => {
+          fastest = Math.max(fastest, cars.mine!.body.speed);
+          expectClean(game, `round ${round}`);
+        });
         if (round % 5) continue;
         // Wherever this driver is, they can get out, walk, and get in again.
         game.interact();
@@ -284,6 +310,7 @@ describe("driving", () => {
         hold(game, {}, 0.6);
         expect(cars.mine).not.toBeNull();
       }
+      expect(fastest).toBeGreaterThan(PACE.road[0]);
     },
   );
 });
@@ -336,18 +363,6 @@ describe("a drift", () => {
       return Math.abs(body.heading - body.slip - start);
     };
     expect(turned(true)).toBeGreaterThan(turned(false) * 1.3);
-  });
-
-  it("fills the boost faster than waiting does", () => {
-    const filled = (hand: boolean) => {
-      const { body, keep } = onOpenGround();
-      keep({ fast: true }, 2.4);
-      keep({ steer: 1, hand }, 0.4);
-      const { left } = body.boost;
-      keep({ steer: 1 }, 1);
-      return body.boost.left - left;
-    };
-    expect(filled(true)).toBeGreaterThan(filled(false) * 2.5);
   });
 
   it("needs speed: a slow car with the handbrake only stops", () => {

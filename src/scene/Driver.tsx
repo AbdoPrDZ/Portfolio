@@ -49,7 +49,7 @@ function tellDrive(game: Game, isTime: boolean) {
   const { cars } = game;
   const hud = useHud.getState();
   if (!cars?.mine) {
-    if (hud.drive) useHud.setState({ drive: null, speed: 0 });
+    if (hud.drive) useHud.setState({ drive: null, speed: 0, boost: 0 });
     return;
   }
   const { trip, mine } = cars;
@@ -57,8 +57,10 @@ function tellDrive(game: Game, isTime: boolean) {
   if (!hud.drive || trip?.stop !== last?.stop || trip?.state !== last?.state)
     useHud.setState({ drive: { trip: trip && { stop: trip.stop, state: trip.state } } });
   const speed = Math.round(Math.abs(mine.body.speed) * 3.6);
-  const boost = Math.ceil(mine.body.boost.left * 25) * 4;
-  if (isTime && (speed !== hud.speed || boost !== hud.boost)) useHud.setState({ speed, boost });
+  const { boost } = mine.body;
+  // The key is felt at once, so its speed is shown at once too.
+  if (boost !== hud.boost) useHud.setState({ boost });
+  if (isTime && speed !== hud.speed) useHud.setState({ speed });
 }
 
 /** How high the drone of the visitor is, and how fast. */

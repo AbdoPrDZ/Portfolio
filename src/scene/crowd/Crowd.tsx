@@ -7,6 +7,7 @@ import type { Skin } from "@/scene/skins/base";
 import type { Person } from "@/sim/crowd/crowd";
 import type { Game } from "@/sim/game";
 import { PEOPLE } from "@/sim/people";
+import { tell } from "@/store/loading";
 import { clamp, groundDistance, place, type Vec3 } from "@/sim/space";
 import { isInThePicture } from "@/scene/robot/Robots";
 import { createMany, loadFigures, type Clip, type Drawn, type Figures } from "./figures";
@@ -165,7 +166,8 @@ export function Crowd({ game, skin }: { game: Game; skin: Skin }) {
         made = createStage(figures, skin);
         setStage(made);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => tell("people"));
     return () => {
       left = true;
       made?.dispose();

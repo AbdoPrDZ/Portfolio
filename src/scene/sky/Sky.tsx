@@ -33,6 +33,7 @@ import { lightAt } from "@/scene/materials/room-light";
 import { isCalm } from "@/scene/motion";
 import type { Skin } from "@/scene/skins/base";
 import { ORDER } from "@/scene/surfaces";
+import { useSettings } from "@/store/settings";
 import { air, FAR_SHADOW, SKY } from "./air";
 import { cloudPicture } from "./clouds";
 import { CASTS, STANDS } from "./stands";
@@ -235,6 +236,8 @@ function createNear() {
   let isOld = true;
   let stand: Object3D[] = [];
   let giveBack = () => {};
+  /** In the last picture only what stands still had a shadow. */
+  let wasStill = false;
   return {
     /** The next picture draws all shadows. */
     forget() {
@@ -255,7 +258,9 @@ function createNear() {
       all.render = (lights, scene, camera) => {
         if (!all.autoUpdate) return;
         const { layers } = shadow.camera;
-        const isNew = isOld;
+        const isStill = useSettings.getState().shadows === "still";
+        const isNew = isOld || (isStill && !wasStill);
+        wasStill = isStill;
         if (isNew) {
           isOld = false;
           stand = [];
@@ -267,6 +272,7 @@ function createNear() {
           layers.set(0);
           copy(shown, kept);
         }
+        if (isStill) return;
         for (const thing of stand) thing.castShadow = false;
         // Where Three.js would start with an empty picture, everything that stands is there already.
         gl.clear = () => {

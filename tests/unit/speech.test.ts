@@ -98,7 +98,7 @@ describe("the voice of the browser", () => {
     });
     return { spoken, cancel, voice: browserVoice()! };
   }
-  const style = { pitch: 1, rate: 1 };
+  const style = { pitch: 1, rate: 1, volume: 0.5 };
 
   it("is not there in a browser without one", () => {
     expect(browserVoice()).toBeNull();

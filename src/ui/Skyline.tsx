@@ -19,8 +19,14 @@ function place(buildings: readonly (readonly [number, number])[]) {
   }));
 }
 
-/** The city at night, behind the first page. */
-export function Skyline() {
+/** Every window has its own place in the order in which they light up, from 0 to 1. */
+const orderOf = (building: number, window: number) => ((window * 37 + building * 61) % 97) / 97;
+
+/**
+ * The city at night, behind the first page. With `light` its windows light up one after another: none with 0, and most
+ * of them with 1.
+ */
+export function Skyline({ light }: { light?: number }) {
   return (
     <svg
       aria-hidden="true"
@@ -36,7 +42,10 @@ export function Skyline() {
           <rect x={x} y={360 - height} width={width - 8} height={height} fill="#0d1a2e" />
           <rect x={x} y={360 - height} width={width - 8} height={2} fill="#35d6ff" opacity={0.7} />
           {Array.from({ length: Math.floor((height - 24) / 18) * 4 }, (_, window) => {
-            const lit = (window * 7 + building * 5) % 11 < 4;
+            const lit =
+              light === undefined
+                ? (window * 7 + building * 5) % 11 < 4
+                : orderOf(building, window) < light * 0.8;
             const gap = (width - 8) / 4;
             return (
               <rect
@@ -47,6 +56,7 @@ export function Skyline() {
                 height={9}
                 fill={lit ? "#ffd99a" : "#1b2c47"}
                 opacity={lit ? 0.85 : 1}
+                className={light === undefined ? undefined : "transition-[fill] duration-700"}
               />
             );
           })}

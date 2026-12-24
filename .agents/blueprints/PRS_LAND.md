@@ -135,6 +135,19 @@ User decisions, 2026-12-23, seventh round, the visual redesign:
 44. **There is a sea in the south, and a long road leads to it.** It begins at the ring road between districts D and E, bends through trees,
     goes over a last rise from where the sea is seen at once, and ends at a round place with a promenade. Visitors walk, drive, fly and swim
     there. The city has no building there: it is a place to look, and holds no content.
+45. **Three speeds on foot and three jumps.** This replaces the two of decisions 41 and 42. Each click on Shift is faster (8.6, 21 and 30 m/s),
+    and the next one walks. Space in the air is a long jump, and once more a somersault. Who turns at that speed drifts, in a pose of their own.
+46. **Three speeds for the car, without a limit**: 112 km/h, 187 with the turbo and 230 with the extra turbo. This replaces the speeds and the
+    8 seconds of decision 43. The turbo never runs out.
+47. **The light of the third speed is orange**, everywhere: streaks, legs, flames and the light on the street. The second one stays blue.
+48. **Whoever reaches their highest speed bursts through the air**: a flash, three waves and a deep blow. For the visitor, every car and every drone.
+49. **Drones have streaks of light and a turbo.** Three of those over the city use theirs now and then, for six seconds.
+50. **The sea has real waves, and a sound of its own.** They rise, break and run up the sand, carry swimmers and buoys, and each one is heard
+    when it breaks.
+51. **The cars are complete inside.** Seats, a bench, a roof, doors, a console, two screens that work and a line of light. No sign of a car maker.
+52. **A screen shows how far the city is while it loads**, with a bar that tells the truth. It is the skyline of the first page, and its
+    windows light up with every part that arrives.
+53. **Visitors have settings**: graphics, sound, the mouse. They stay on the device of the visitor and are sent nowhere.
 
 Decisions 19 to 28 bring parts of phases 21, 22 and 25 forward. After phase 19 the order of decision 7 goes on, unless the owner
 says otherwise.

@@ -81,9 +81,9 @@ export function createDroneSound(ctx: BaseAudioContext, out: AudioNode) {
 
       let [most, from, speed] = [0, ears.at, 0];
       for (const one of drones.city) {
-        const { at: there } = drones.pose(one);
+        const { at: there, speed: now } = drones.pose(one);
         const loud = near(distance(ears.at, there), HALF.city);
-        if (loud > most) [most, from, speed] = [loud, there, one.speed];
+        if (loud > most) [most, from, speed] = [loud, there, now];
       }
       // They are deeper: their propellers are larger.
       city.put(most > 0.012 ? most * MIX.city * behind : 0, side(ears, from), at);

@@ -10,7 +10,8 @@ export type Heard = {
   rpm: number;
   load: number;
   on: number;
-  boost: boolean;
+  /** 1 with the turbo, and 2 with the extra turbo. */
+  boost: number;
   /** In metres per second. */
   speed: number;
   /** How hard it goes through a bend, in metres per second squared. */
@@ -27,7 +28,7 @@ export function hearCar({ engine, mine }: Cars): Heard {
     rpm,
     load,
     on,
-    boost: body?.boost.on ?? false,
+    boost: body?.boost ?? 0,
     speed: Math.abs(body?.speed ?? 0),
     bend: Math.abs((body?.speed ?? 0) * (body?.yaw ?? 0)),
     slides: body?.isPaved ? body.marks.rear : 0,
@@ -57,8 +58,11 @@ const MIX = {
  * what this car is known for. No free recording has it alone, so it is made here.
  */
 const WHINE = (2.36 * 4) / 60;
-/** The highest speed at which something is heard, in metres per second. */
+/** How loud it is at full load: as usual, with the turbo, and with the extra turbo. */
+const SINGS = [1, 1.5, 2.2];
+/** The highest speed at which the tyres change, in metres per second, and up to how much of it the wind gets louder. */
 const FAST = 36;
+const STORM = 1.75;
 
 type Loop = { rpm: number; gain: GainNode; rate: AudioParam };
 
@@ -194,9 +198,9 @@ export function createCarSound(ctx: BaseAudioContext, out: AudioNode, sounds: So
 
         const hertz = turns * WHINE;
         for (const { times, frequency } of whistles) go(frequency, hertz * times, at, 0.02);
-        const sings = high ** 1.3 * mix(0.12, boost ? 1.5 : 1, load) * on;
+        const sings = high ** 1.3 * mix(0.12, SINGS[boost] ?? 1, load) * on;
         go(whine.gain, MIX.whine * sings, at, 0.05);
-        go(air.gain, MIX.air * high * load * on, at, 0.05);
+        go(air.gain, MIX.air * high * load * on * (boost > 1 ? 1.8 : 1), at, 0.05);
 
         const fast = clamp(speed / FAST, 0, 1);
         const wobble = Math.sin(at * 5.1) * 0.02 + Math.sin(at * 12.7) * 0.012;
@@ -206,7 +210,7 @@ export function createCarSound(ctx: BaseAudioContext, out: AudioNode, sounds: So
         const moves = clamp(speed / 6, 0, 1);
         go(squeal.gain, MIX.squeal * Math.max(slip * moves, cries), at, 0.05);
         go(squeal.rate, mix(0.72, 1.02, fast) + wobble, at, 0.05);
-        const burns = boost && speed < 14 ? slides : 0;
+        const burns = boost > 0 && speed < 14 ? slides : 0;
         go(screech.gain, MIX.screech * Math.max(locked && paved ? moves : 0, burns), at, 0.04);
         go(screech.rate, mix(0.68, 0.98, fast) + wobble, at, 0.05);
         const skids = paved ? Math.max(slip * moves, locked ? moves : 0, cries * 0.6) : 0;
@@ -216,8 +220,10 @@ export function createCarSound(ctx: BaseAudioContext, out: AudioNode, sounds: So
         go(gravel.gain, MIX.gravel * rolls * (slides || locked ? 1.4 : 1), at, 0.06);
         go(gravel.rate, mix(0.62, 1.2, fast), at, 0.06);
 
-        go(wind.gain, MIX.wind * fast ** 2, at, 0.1);
-        go(windTone.frequency, mix(280, 950, fast), at, 0.1);
+        // Only the wind goes on to get louder at the speeds of the turbo.
+        const storm = clamp(speed / FAST, 0, STORM);
+        go(wind.gain, MIX.wind * storm ** 1.6, at, 0.1);
+        go(windTone.frequency, mix(280, 950, storm), at, 0.1);
         go(road.gain, MIX.road * fast * (paved ? 1 : 1.5), at, 0.08);
         go(roadTone.frequency, mix(120, 420, fast), at, 0.08);
       },

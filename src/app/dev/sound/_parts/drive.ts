@@ -20,7 +20,8 @@ export const DRIVE: Part[] = [
   { name: "starts, and stands", until: 4, does: {} },
   { name: "full gas", until: 7.6, does: { move: { x: 0, y: 1 } } },
   { name: "rolls", until: 9.4, does: {} },
-  { name: "boost", until: 11, does: { move: { x: 0, y: 1 }, run: true } },
+  { name: "turbo", until: 10.6, does: { move: { x: 0, y: 1 }, run: true } },
+  { name: "extra turbo", until: 11.3, does: { move: { x: 0, y: 1 }, run: true, faster: true } },
   { name: "handbrake", until: 12.2, does: { brake: true } },
   { name: "gas again", until: 13.4, does: { move: { x: 0, y: 1 } } },
   { name: "drifts", until: 16, does: { move: { x: 0.8, y: 1 }, brake: true } },
@@ -46,13 +47,16 @@ async function drive(): Promise<Moment[]> {
   game.interact();
   const moments: Moment[] = [];
   let left = false;
+  let last = DRIVE[0]!;
   for (let at = 0; at < LONG; at += STEP) {
     const part = DRIVE.find(({ until }) => at < until)!;
     if (part.name === "gets out" && !left) {
       left = true;
       game.interact();
     }
-    step(part.does);
+    // A press is only one moment.
+    step({ ...part.does, faster: part !== last && part.does.faster });
+    last = part;
     moments.push({
       at,
       heard: hearCar(cars),

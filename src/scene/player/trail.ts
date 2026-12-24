@@ -4,7 +4,7 @@ import { PEOPLE } from "@/sim/people";
 import type { Vec3 } from "@/sim/space";
 import { finder } from "./bones";
 
-// The light that stays behind somebody at the second speed: from their shoulders, hips and feet.
+// The light that stays behind somebody at the second and the third speed: from their shoulders, hips and feet.
 
 /** Each begins at a bone, or some metres beside it. */
 const RIBBONS: (Ribbon & { bone: string; side: number })[] = [
@@ -16,6 +16,9 @@ const RIBBONS: (Ribbon & { bone: string; side: number })[] = [
   { bone: "footL", side: 0, wide: 0.12, bright: 1.15, long: 5.6 },
   { bone: "footR", side: 0, wide: 0.12, bright: 1.15, long: 5.6 },
 ];
+
+/** At the third speed they are so much longer. */
+const LONGER = 0.7;
 
 export function createOwnTrail(figure: Object3D) {
   const find = finder(figure);
@@ -31,7 +34,7 @@ export function createOwnTrail(figure: Object3D) {
     frame(
       at: Vec3,
       side: Vec3,
-      shines: number,
+      { trail: shines, hot }: { trail: number; hot: number },
       ground: (x: number, z: number) => number,
       isSeen: boolean,
     ) {
@@ -46,6 +49,7 @@ export function createOwnTrail(figure: Object3D) {
           to.z += side.z * by;
         },
         ground,
+        { hot, stretch: 1 + hot * LONGER },
       );
     },
   };

@@ -9,7 +9,8 @@ export type Voice = {
    */
   read(
     line: { id: string; text: string },
-    style: VoiceStyle,
+    /** `volume` goes from 0 to 1. */
+    style: VoiceStyle & { volume: number },
     on: { began(): void; ended(): void },
   ): void;
   stop(): void;

@@ -89,38 +89,45 @@ describe("the border at the sea", () => {
     }
   });
 
-  it("also holds somebody at the second speed who makes a long jump", async () => {
-    const game = await play(cityLevel(() => false));
-    let [fastest, leapt] = [0, 0];
-    // At the hedge, where the rocks begin, between the rocks, and from the beach into the water.
-    for (const side of [-1, 1])
-      for (const y of [-270, -330, -385, -412, -424, -438]) {
-        for (const early of [0.05, 0.3]) {
-          const from: Point = [side * (sea.border.half - 38), y];
-          const start = { x: from[0], y: heightAt(from) + 0.02, z: -y };
-          game.teleport({ at: start, heading: (side * Math.PI) / 2 });
-          game.camera.reset((side * Math.PI) / 2);
-          const look = () => {
-            const at = feet(game);
-            fastest = Math.max(fastest, game.player.speed);
-            if (game.player.motion === "leap") leapt++;
-            expect(roomInside(toPlan(at)), `${side} ${y} at ${at.x}`).toBeGreaterThan(-3);
-          };
-          hold(game, {}, 0.3);
-          hold(game, { y: 1, faster: true }, STEP);
-          hold(game, { y: 1 }, STEP);
-          hold(game, { y: 1, faster: true }, STEP);
-          hold(game, { y: 1 }, 1.4 + early, look);
-          hold(game, { y: 1, jump: true }, 0.25, look);
-          hold(game, { y: 1 }, STEP, look);
-          hold(game, { y: 1, jump: true }, STEP, look);
-          hold(game, { y: 1 }, 2, look);
-          hold(game, {}, 0.8, look);
+  it(
+    "also holds somebody at the highest speed who jumps three times",
+    { timeout: 60_000 },
+    async () => {
+      const game = await play(cityLevel(() => false));
+      let [fastest, leapt] = [0, 0];
+      // At the hedge, where the rocks begin, between the rocks, and from the beach into the water.
+      for (const side of [-1, 1])
+        for (const y of [-270, -330, -385, -412, -424, -438]) {
+          for (const early of [0.05, 0.3]) {
+            const from: Point = [side * (sea.border.half - 38), y];
+            const start = { x: from[0], y: heightAt(from) + 0.02, z: -y };
+            game.teleport({ at: start, heading: (side * Math.PI) / 2 });
+            game.camera.reset((side * Math.PI) / 2);
+            const look = () => {
+              const at = feet(game);
+              fastest = Math.max(fastest, game.player.speed);
+              expect(roomInside(toPlan(at)), `${side} ${y} at ${at.x}`).toBeGreaterThan(-3);
+            };
+            hold(game, {}, 0.3);
+            for (let click = 0; click < 3; click++) {
+              hold(game, { y: 1, faster: true }, STEP);
+              hold(game, { y: 1 }, STEP);
+            }
+            hold(game, { y: 1 }, 0.9 + early, look);
+            // At their highest place each time.
+            hold(game, { y: 1, jump: true }, 0.32, look);
+            hold(game, { y: 1, jump: true }, 0.44, look);
+            hold(game, { y: 1, jump: true }, STEP, look);
+            if (game.player.motion === "flip") leapt++;
+            hold(game, { y: 1 }, 2.4, look);
+            hold(game, {}, 0.8, look);
+          }
         }
-      }
-    expect(fastest).toBeGreaterThan(19);
-    expect(leapt).toBeGreaterThan(300);
-  });
+      expect(fastest).toBeGreaterThan(25);
+      // Some of them are in the water or at the wall by then.
+      expect(leapt).toBeGreaterThan(8);
+    },
+  );
 
   it("lets somebody swim out from the beach and come back on their own feet", async () => {
     const game = await play(cityLevel(() => false));

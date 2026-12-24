@@ -3,7 +3,8 @@ import { CAR, PACE } from "@/sim/car/body";
 import type { Car } from "@/sim/car/cars";
 import { clamp, direction, ease, mix } from "@/sim/space";
 
-// The light that stays behind a fast car: red from its rear lamps, blue from its sides, its wheels and its roof.
+// The light that stays behind a fast car: red from its rear lamps, and from its sides, its wheels and its roof blue with
+// the turbo and orange with the extra turbo.
 
 /** Where each begins, in metres from the middle of the car on the ground: to the left, up, and to the front. */
 type Start = Ribbon & { at: [side: number, up: number, along: number] };
@@ -25,10 +26,12 @@ const RIBBONS: Start[] = [
 /** Metres per second from which it can be seen, and what is there without a boost, at the highest speed. */
 const FROM = 20;
 const USUAL = 0.5;
+/** With the extra turbo they are so much longer. */
+const LONGER = 0.9;
 
 export function createStreaks() {
   const trail = createTrail(RIBBONS, { wide: 2.3, long: 12, lines: 0.44 }, 0.62);
-  let shines = 0;
+  let [shines, hot] = [0, 0];
   return {
     ...trail,
     frame(
@@ -37,10 +40,12 @@ export function createStreaks() {
       seconds: number,
       ground: (x: number, z: number) => number,
     ) {
-      if (!car) shines = 0;
-      const { speed = 0, boost } = car?.body ?? {};
-      const fast = clamp((speed - FROM) / (PACE.drive - FROM), 0, 1);
-      shines = mix(shines, fast * (boost?.on ? 1 : USUAL), ease(boost?.on ? 7 : 3, seconds));
+      if (!car) shines = hot = 0;
+      const { speed = 0, boost = 0 } = car?.body ?? {};
+      const fast = clamp((speed - FROM) / (PACE.road[0] - FROM), 0, 1);
+      shines = mix(shines, fast * (boost ? 1 : USUAL), ease(boost ? 7 : 3, seconds));
+      const isExtra = boost === 2;
+      hot = mix(hot, Number(isExtra), ease(isExtra ? 8 : 3.5, seconds));
       const { at, heading, pitch } = car?.body.view(between) ?? NOWHERE;
       const [ahead, left] = [direction(heading), direction(heading + Math.PI / 2)];
       trail.frame(
@@ -55,6 +60,7 @@ export function createStreaks() {
           );
         },
         ground,
+        { hot, stretch: 1 + hot * LONGER },
       );
     },
   };

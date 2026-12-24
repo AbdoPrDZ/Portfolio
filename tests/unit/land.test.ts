@@ -7,7 +7,7 @@ import { isAtSeaRoad, roomInside, SEA_ROAD, shoreline } from "@/city/kit/coast";
 import { flatRect, frame, scatter } from "@/city/kit/flat";
 import { STREET_SIZES, type Place } from "@/city/kit/land";
 import { ground, heightAt, waterAt } from "@/city/kit/terrain";
-import { EDGE_OF, landOf, landSolids, WAY } from "@/city/kit/streets";
+import { EDGE_OF, HEDGE_STOPS, landOf, landSolids, WAY } from "@/city/kit/streets";
 import { marksOn, wayTo } from "@/city/kit/ways";
 import {
   avenueBox,
@@ -345,7 +345,7 @@ describe("the edge of the city", () => {
 
   it("is closed: neighbours in the hedge overlap", () => {
     const places = landOf({ city, districts, buildings: [] });
-    const hedges = landSolids(places).filter(({ size }) => size.y === 10);
+    const hedges = landSolids(places).filter(({ size }) => size.y === HEDGE_STOPS);
     const turned = hedges
       .map(({ at, size }) => ({ angle: Math.atan2(at.z, at.x), long: size.x, at }))
       .sort((a, b) => a.angle - b.angle);

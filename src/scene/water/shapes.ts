@@ -1,5 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import { scatter } from "@/city/kit/flat";
+import { shoreline } from "@/city/kit/coast";
+import { WASH } from "@/city/kit/waves";
 import { acrossLake, coast, heightAt, net, streamLevel } from "@/city/kit/terrain";
 import { land } from "@/city/data/land";
 import { plaza } from "@/city/data/plaza";
@@ -101,12 +103,42 @@ export function lakeGeometry() {
   return made.done();
 }
 
-/** So far over its level the waves of the sea run up the sand, in metres. */
-export const WASH = 0.24;
+/** Where the sea has rows of points, in metres from the shore: close to each other where its waves break. */
+const ROWS = [
+  ...[-7, -5.5, -4, -3, -2, -1],
+  ...Array.from({ length: 36 }, (_, i) => i),
+  ...[
+    37, 39, 41, 43, 45, 47.5, 50, 53, 56, 60, 64, 69, 74, 80, 86, 93, 101, 110, 120, 132, 145, 159,
+  ],
+];
+/** Behind the last of them it is flat, and the large cells of the coast go on. */
+const FLAT = -640;
 
-/** The sea: small cells at the beach, and larger ones as far as anybody can see. All of it is one flat piece. */
+/**
+ * The sea: a net that follows the shore for its waves, and large flat cells as far as anybody can see. The points of the
+ * net know in `flow` how many metres they are from the shore.
+ */
 export function seaGeometry() {
   const made = flat();
+  const wide = coast.xs.filter((x) => coast.isInStrip([x, -1]));
+  const [west, east] = [wide[0]!, coast.xs[coast.xs.indexOf(wide.at(-1)!) + 1]!];
+  const columns = net.xs.filter((x) => x >= west && x <= east);
+  const near = columns.map((x) =>
+    [...ROWS, shoreline(x) - FLAT].map((out) => {
+      const y = shoreline(x) - out;
+      return made.point([x, sea.level, -y], [sea.level - heightAt([x, y]), 0, 0, 0], [out, 1]);
+    }),
+  );
+  for (let i = 0; i + 1 < near.length; i++)
+    for (let j = 0; j < ROWS.length; j++) {
+      const [nw, sw, se, ne] = [
+        near[i]![j]!,
+        near[i]![j + 1]!,
+        near[i + 1]![j + 1]!,
+        near[i + 1]![j]!,
+      ];
+      made.index.push(sw, se, ne, sw, ne, nw);
+    }
   const lay = (
     xs: number[],
     ys: number[],
@@ -118,7 +150,12 @@ export function seaGeometry() {
       const id = i * ys.length + j;
       const found =
         known.get(id) ??
-        made.point([xs[i]!, sea.level, -ys[j]!], [sea.level - high(i, j), 0, 0, 0]);
+        made.point(
+          [xs[i]!, sea.level, -ys[j]!],
+          [sea.level - high(i, j), 0, 0, 0],
+          // Nobody comes there, so how deep it is says how far the shore is.
+          [(sea.level - high(i, j)) * 15.6, 0],
+        );
       known.set(id, found);
       return found;
     };
@@ -137,8 +174,7 @@ export function seaGeometry() {
       }
     }
   };
-  const isNear = (at: [number, number]) => coast.isInStrip(at) && at[1] >= net.ys[0]!;
-  lay(net.xs, net.ys, net.high, (at) => isNear(at) && at[1] < -400);
+  const isNear = (at: [number, number]) => coast.isInStrip(at) && at[1] >= FLAT;
   const highs = coast.ys.map((y) => coast.xs.map((x) => heightAt([x, y])));
   lay(
     coast.xs,

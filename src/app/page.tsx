@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Skyline } from "./Skyline";
+import { Skyline } from "@/ui/Skyline";
 
 export default function HomePage() {
   return (

@@ -118,14 +118,23 @@ be drawn with its neighbours.
   it is first seen, and the picture stops for a moment. The shadow of a new kind of shape counts, too. `npm run measure` fails
   when that happens. What is there from the first picture on, like water and smoke, is drawn in it even when there is nothing
   to see. `Prepare.tsx` waits for all programs before it.
-- **`KeepSmooth.tsx` makes the picture coarser when the graphics card is too slow.** Scripts that measure set
+- **The way into the city** is told part by part: who loads something says `tell("cars")` (`src/store/loading.ts`), and `src/ui/loading/` shows it.
+  Every part has to end, also when its file does not come. `Prepare.tsx` takes the screen away after the first pictures. Only then
+  the page says "The 3D view is ready", for which the browser tests wait.
+- **What the visitor sets** is in `src/store/settings.ts`, on their device. The scene reads it once per picture and changes only numbers: an option
+  that switches a light or a shadow would make all programs again. Measure an option before you build it.
+- **`KeepSmooth.tsx` makes the picture coarser when the graphics card is too slow**, unless the visitor has chosen a sharpness. Scripts that measure set
   `scene.userData.sharp = 1`, or they would measure another picture.
 - **Times are only true when nothing else uses the graphics card.** Another browser window with the city in it can make them
   twice as long. Counts of draw calls, triangles and programs stay right.
 - The Three.js animation writes only the bones that change. What we add to a bone after it must be taken back before the next
   picture, or it adds up: `rest` in `Robot.tsx`, and `createMemory` in `player/bones.ts` for the visitor. The order there is: undo, clips,
-  `manner.ts` (lean, look, knees, slope), `skid.ts` (the slide), `pilot.ts` (hands with goggles and remote). `trail.ts` reads the bones last.
-- Streaks of light behind the visitor and behind the car are the same thing with other places: `src/scene/trail.ts`.
+  `manner.ts` (lean, look, knees, slope), `skid.ts` (the slide), `dash.ts` and `flip.ts` (the third speed), `pilot.ts` (hands with goggles and remote). `trail.ts` reads the bones last.
+- Streaks of light behind the visitor, a car and a drone are the same thing with other places: `src/scene/trail.ts`. What bursts at the
+  highest speed is `src/scene/sonic.ts`, once for all of them.
+- **The inside of a car** is built by `scripts/lib/car-cabin.ts` and is a shape of its own in the car's file. `Cars.tsx` shows it only with the
+  eyes of the driver or while a door is open; otherwise a dark box is there. `src/scene/car/seats.ts` holds the places that the script and the
+  city share. After a change run `npm run assets`. The two screens are canvases (`car/screens.ts`), drawn only while somebody sees them.
 - The ground and the water are cut from one net (`net` in `terrain.ts`), so the shore of the lake and of the sea fits without a gap. The net
   has fine cells in the city and at the beach (`isFine`), and large ones elsewhere.
 - On foot the light of the glowing legs (`player/legs.ts`) uses the uniforms of the car's tail lights. `Cars.tsx` lets go of them when
@@ -139,7 +148,8 @@ be drawn with its neighbours.
 - **The simulation makes noises without knowing who listens** (`src/sim/noises.ts`): a door, a knock, a step. What lasts, like
   the engine, water or a voice, is read from its state once per picture (`src/scene/Ears.tsx`).
 - `src/sound/car.ts` follows the car and `city.ts` everything else. `MIX` in both files says how loud each part is. Both meet in
-  `mixer.ts`, which keeps the whole below the limit.
+  `mixer.ts`, which keeps the whole below the limit. `sound.ts` puts the loudness of the settings on top, once per picture.
+- What has to follow a movement exactly is calculated and not recorded: `joints.ts`, `surf.ts` (the sea, wave by wave), `boom.ts`, `drone.ts`.
 - The files are made by `npm run assets` from `scripts/lib/car-sounds.ts` and `city-sounds.ts`, in a form of our own
   (`src/lib/audio/bank.ts`): MP3 adds silence at both ends, and a loop would click.
 - Listen on `/dev/sound`. A browser test cannot hear, so it reads `data-sound` on the canvas.

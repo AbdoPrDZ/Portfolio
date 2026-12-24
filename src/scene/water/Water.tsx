@@ -4,7 +4,6 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { Group } from "three";
 import { land } from "@/city/data/land";
-import { isCalm } from "@/scene/motion";
 import type { Game } from "@/sim/game";
 import { clamp, ease, mix } from "@/sim/space";
 import type { Skin } from "../skins/base";
@@ -42,15 +41,15 @@ function create(skin: Skin) {
     surfaces,
     shapes,
     buoys: buoys.mesh,
-    frame(seconds: number, half: number, { player, between }: Game) {
+    frame(seconds: number, half: number, game: Game) {
+      const { player, between, time, wave } = game;
       surfaces.uniforms.uHalf.value = half;
       const { at } = player.view(between);
       const { value: wader } = surfaces.uniforms.uWader;
       const stirs = player.deep > 0.05 ? clamp(0.3 + player.speed * 0.3, 0, 1) : 0;
       wader.set(at.x, at.z, mix(wader.z, stirs, ease(5, seconds)));
-      // Who wants less motion sees water that stands still.
-      if (!isCalm()) surfaces.uniforms.uTime.value += seconds;
-      buoys.frame(surfaces.uniforms.uTime.value);
+      surfaces.uniforms.uTime.value = time;
+      buoys.frame(time, wave);
     },
     dispose() {
       surfaces.dispose();

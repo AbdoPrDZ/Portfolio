@@ -30,25 +30,21 @@ export function CarPanel({ game, controls }: { game: Game; controls: Controls | 
   return <Panel drive={drive} cars={game.cars} controls={controls} />;
 }
 
-/** What is left of the boost. It fills by itself, and faster in a drift. */
-function Boost() {
+/** Which of its three speeds the car has: blue is the turbo, and orange the extra turbo, as the light behind it. */
+function Stages() {
   const boost = useHud((hud) => hud.boost);
+  const colour = boost === 2 ? "bg-orange-500" : "bg-cyan";
   return (
     <div className="flex items-center gap-3 px-2 py-1.5 text-sm text-mist">
-      {say.boost}
-      <div
-        role="meter"
-        aria-label={say.boost}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={boost}
-        className="h-2 flex-1 overflow-hidden rounded-full bg-white/15"
-      >
-        <div
-          className={`h-full origin-left rounded-full ${boost < 16 ? "bg-amber-400" : "bg-cyan"}`}
-          style={{ transform: `scaleX(${boost / 100})` }}
-        />
-      </div>
+      <span className="w-22">{say.stages[boost]}</span>
+      <span aria-hidden className="flex flex-1 gap-1">
+        {say.stages.map((name, i) => (
+          <span
+            key={name}
+            className={`h-2 flex-1 rounded-full ${i <= boost ? colour : "bg-white/15"}`}
+          />
+        ))}
+      </span>
     </div>
   );
 }
@@ -88,7 +84,7 @@ function Panel({ drive, cars, controls }: { drive: Drive; cars: Cars; controls: 
       <p className="px-2 text-3xl font-semibold tabular-nums">
         {speed} <span className="text-sm font-normal text-mist">{say.speed}</span>
       </p>
-      <Boost />
+      <Stages />
       <p role="status" className="px-2 pt-1 pb-3 text-sm text-cyan">
         {sayWhat(drive)}
       </p>

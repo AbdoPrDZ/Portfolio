@@ -7,14 +7,20 @@ import { lit } from "@/scene/sky/air";
  * and then the second one says how dark.
  */
 export const PART = "part";
-/** How much light of the sky gets into this corner of the car, and 1 where a grille has its honeycomb. */
+/** How much light of the sky gets into this corner of the car, and what is special about it: one of `KIND`. */
 export const CORNER = "corner";
+/**
+ * A grille and a loudspeaker have a honeycomb. The line of light in the car has the colour of the light behind it, and
+ * its buttons shine a little. Everything else in there gets the
+ * light that goes from wall to wall, and at night that of its lamps.
+ */
+export const KIND = { none: 0, grille: 1, glow: 2, button: 3, inner: 4, speaker: 5 };
 
-/** The honeycomb of a grille: 1 on its bars. `at` is in metres, and one cell is 26 mm wide. */
+/** A honeycomb: 1 on its bars. `at` is in metres, and one cell is `wide`. */
 const HONEYCOMB = /* glsl */ `
-float honeycomb(vec2 at) {
+float honeycomb(vec2 at, float wide) {
   const vec2 cell = vec2(1.0, 1.7320508);
-  vec2 place = at / 0.026;
+  vec2 place = at / wide;
   float fine = max(length(dFdx(place)), length(dFdy(place)));
   vec2 one = mod(place, cell) - cell * 0.5;
   vec2 two = mod(place + cell * 0.5, cell) - cell * 0.5;
@@ -69,10 +75,15 @@ function carSurface(name: string, isGlass: boolean) {
         .replace(
           "#include <color_fragment>",
           `#include <color_fragment>
-          if (vCorner.y > 0.5) {
-            bool isFlat = abs(dFdx(vOwn.y)) + abs(dFdy(vOwn.y)) < 0.2 * (abs(dFdx(vOwn.z)) + abs(dFdy(vOwn.z)));
-            diffuseColor.rgb *= mix(0.12, 3.4, honeycomb(isFlat ? vOwn.xz : vOwn.xy));
-          }`,
+          int kind = int(vCorner.y + 0.5);
+          if (kind == ${KIND.grille} || kind == ${KIND.speaker}) {
+            // Seen from the side to which it looks most.
+            vec3 faced = abs(cross(dFdx(vOwn), dFdy(vOwn)));
+            vec2 flat2 = faced.y > max(faced.x, faced.z) ? vOwn.xz : faced.x > faced.z ? vOwn.zy : vOwn.xy;
+            diffuseColor.rgb *= mix(0.12, 3.4, honeycomb(flat2, kind == ${KIND.speaker} ? 0.0085 : 0.026));
+          }
+          // The line of light is orange at the third speed, like the light behind the car.
+          if (kind == ${KIND.glow}) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.2, 0.0), uTail.w);`,
         )
         .replace(
           "#include <roughnessmap_fragment>",
@@ -104,7 +115,14 @@ function carSurface(name: string, isGlass: boolean) {
                 : ""
             }
             totalEmissiveRadiance += vec3(0.95, 0.98, 1.0) * vPart.z * (0.55 + uNight * 3.0);
-            ${isGlass ? "" : "totalEmissiveRadiance += vec3(1.0, 0.035, 0.02) * vPart.w * 2.4;"}
+            ${
+              isGlass
+                ? ""
+                : `totalEmissiveRadiance += vec3(1.0, 0.035, 0.02) * vPart.w * 2.4;
+            if (kind == ${KIND.glow}) totalEmissiveRadiance += diffuseColor.rgb * (0.9 + uNight * 0.9);
+            else if (kind == ${KIND.button}) totalEmissiveRadiance += vColor.rgb * (0.12 + uNight * 0.5);
+            else if (kind >= ${KIND.inner}) totalEmissiveRadiance += diffuseColor.rgb * vCorner.x * mix(vec3(0.62, 0.6, 0.56), vec3(0.42, 0.46, 0.58), uNight);`
+            }
           }`,
         );
     },

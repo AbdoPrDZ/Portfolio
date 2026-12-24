@@ -1,6 +1,7 @@
 import { packSounds, readSounds, type Sound } from "@/lib/audio/bank";
 import { createNoises } from "@/sim/noises";
 import { vec } from "@/sim/space";
+import { boom, RATE } from "@/sound/boom";
 import { rotors } from "@/sound/drone";
 import { hum, MOVES, rush, scrape, tap, whirr } from "@/sound/joints";
 import { readFileSync } from "node:fs";
@@ -164,6 +165,22 @@ describe("the joints of a robot", () => {
       expect(toneOf(samples), id).toBeGreaterThan(110);
       expect(toneOf(samples), id).toBeLessThan(1000);
     }
+  });
+});
+
+describe("the air that closes behind something very fast", () => {
+  it("is one deep blow that fades", () => {
+    const wave = boom();
+    expect(boom()).toEqual(wave);
+    isSmooth({ id: "boom", rate: RATE, samples: wave });
+    const loud = (from: number, to: number) =>
+      Math.sqrt(
+        wave.subarray(from * RATE, to * RATE).reduce((so, v) => so + v * v, 0) /
+          ((to - from) * RATE),
+      );
+    expect(loud(0, 0.15)).toBeGreaterThan(loud(0.5, 0.8) * 3);
+    expect(loud(0.5, 0.8)).toBeGreaterThan(loud(1.2, 1.5));
+    expect(toneOf(wave.subarray(RATE * 0.06, RATE * 0.4))).toBeLessThan(400);
   });
 });
 

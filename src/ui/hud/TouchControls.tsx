@@ -40,11 +40,11 @@ export function TouchControls({ controls }: { controls: Controls | null }) {
       >
         {isDriving ? words.help.driving.brake : isFlying ? words.drone.up : words.help.jump}
       </button>
-      {!isDriving && !isFlying && !isInside && (
+      {(isDriving || isFlying || !isInside) && (
         <button
           type="button"
           data-overlay
-          className="absolute right-6 bottom-32 size-20 touch-none rounded-full border-2 border-white/40 bg-navy/60 font-medium select-none active:bg-electric"
+          className={`absolute ${isFlying ? "right-30 bottom-6" : "right-6 bottom-32"} size-20 touch-none rounded-full border-2 border-white/40 bg-navy/60 font-medium select-none active:bg-electric`}
           onPointerDown={() => controls?.press("run")}
         >
           {words.help.fast}

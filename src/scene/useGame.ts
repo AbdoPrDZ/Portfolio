@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createGame, type Game } from "@/sim/game";
 import type { Level } from "@/sim/levels/level";
+import { fail, tell } from "@/store/loading";
 
 /** Starts the game for a level, and cleans it up when the page is left. */
 export function useGame(level: Level): Game | null {
@@ -14,19 +15,26 @@ export function useGame(level: Level): Game | null {
     const turns = () => {
       if (!current) return;
       current.camera.follow(!calm.matches);
-      current.crowd.calm = calm.matches;
+      current.calm = current.crowd.calm = calm.matches;
       if (current.drones) current.drones.calm = calm.matches;
     };
     calm.addEventListener("change", turns);
-    void createGame(level).then((created) => {
-      if (left) {
-        created.dispose();
-        return;
-      }
-      current = created;
-      turns();
-      setGame(created);
-    });
+    createGame(level).then(
+      (created) => {
+        if (left) {
+          created.dispose();
+          return;
+        }
+        current = created;
+        turns();
+        setGame(created);
+        tell("world");
+      },
+      (error: unknown) => {
+        console.error(error);
+        if (!left) fail();
+      },
+    );
     const hide = () => {
       if (current) current.loop.paused = document.hidden;
     };

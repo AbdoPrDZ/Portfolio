@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { Sound } from "@/lib/audio/bank";
 import { TURNS } from "@/sim/car/engine";
+import { boom, RATE } from "@/sound/boom";
 import { createCarSound, type CarSound, type Heard } from "@/sound/car";
 import { createJoints, MOVES, type MoveId } from "@/sound/joints";
 import { createMixer } from "@/sound/mixer";
 import { Player, toBuffer } from "@/sound/player";
+import * as surf from "@/sound/surf";
+import { BEACH, renderSurf } from "./beach";
 import { DRIVE, loadCar, renderDrive } from "./drive";
 
 type Joints = ReturnType<typeof createJoints>;
@@ -16,7 +19,7 @@ const REST: Heard = {
   rpm: TURNS.idle,
   load: 0,
   on: 1,
-  boost: false,
+  boost: 0,
   speed: 0,
   bend: 0,
   slides: 0,
@@ -26,9 +29,10 @@ const REST: Heard = {
 const SLIDERS = [
   ["rpm", 300, 6200],
   ["load", 0, 1],
-  ["speed", 0, 36],
+  ["speed", 0, 64],
   ["bend", 0, 30],
   ["slides", 0, 1],
+  ["boost", 0, 2],
 ] as const;
 
 export function ListeningRoom() {
@@ -40,7 +44,7 @@ export function ListeningRoom() {
 
   useEffect(() => {
     void loadCar().then(setSounds);
-    Object.assign(window, { renderDrive });
+    Object.assign(window, { renderDrive, renderSurf });
     return () => void room.current?.ctx.close();
   }, []);
   useEffect(() => {
@@ -65,6 +69,16 @@ export function ListeningRoom() {
     new Player(ctx, out).once(buffer(ctx), 0.8, ctx.currentTime + 0.02, 1, loops);
   };
 
+  /** Something long is calculated first. */
+  const listen = (made: Promise<AudioBuffer>) => {
+    enter();
+    setState("One moment …");
+    void made.then((buffer) => {
+      setState("");
+      play(() => buffer);
+    });
+  };
+
   const button = "rounded-xl border border-white/25 px-3 py-2 text-sm hover:bg-white/10";
   return (
     <>
@@ -73,14 +87,7 @@ export function ListeningRoom() {
       <button
         type="button"
         className={`${button} mt-3`}
-        onClick={() => {
-          enter();
-          setState("One moment …");
-          void renderDrive().then(({ buffer }) => {
-            setState("");
-            play(() => buffer);
-          });
-        }}
+        onClick={() => listen(renderDrive().then(({ buffer }) => buffer))}
       >
         Listen to the drive
       </button>{" "}
@@ -105,7 +112,7 @@ export function ListeningRoom() {
             type="range"
             min={min}
             max={max}
-            step="any"
+            step={name === "boost" ? 1 : "any"}
             value={heard[name]}
             onChange={(event) => setHeard({ ...heard, [name]: +event.target.value })}
             className="flex-1 accent-cyan"
@@ -116,7 +123,7 @@ export function ListeningRoom() {
         </label>
       ))}
       <div className="mt-3 flex gap-6">
-        {(["boost", "locked", "paved"] as const).map((name) => (
+        {(["locked", "paved"] as const).map((name) => (
           <label key={name} className="flex gap-2">
             <input
               type="checkbox"
@@ -151,6 +158,7 @@ export function ListeningRoom() {
             ["walks", 1.3],
             ["runs", 8.6],
             ["rushes", 21],
+            ["flashes", 30],
           ] as const
         ).map(([name, speed]) => (
           <li key={name}>
@@ -186,6 +194,39 @@ export function ListeningRoom() {
               }}
             >
               {name === "slides" ? "slides to a stop" : "air at the second speed"}
+            </button>
+          </li>
+        ))}
+        <li>
+          <button
+            type="button"
+            className={button}
+            onClick={() => play((ctx) => toBuffer(ctx, { samples: boom(), rate: RATE }))}
+          >
+            boom of the third speed
+          </button>
+        </li>
+      </ul>
+      <h2 className="mt-8 text-lg font-semibold">The sea</h2>
+      <p className="mt-1 text-mist">Half a minute at each place, and what it is made of.</p>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {(Object.keys(BEACH) as (keyof typeof BEACH)[]).map((where) => (
+          <li key={where}>
+            <button type="button" className={button} onClick={() => listen(renderSurf(where))}>
+              {where}
+            </button>
+          </li>
+        ))}
+        {(["deep", "roar", "hiss"] as const).map((id) => (
+          <li key={id}>
+            <button
+              type="button"
+              className={button}
+              onClick={() =>
+                play((ctx) => toBuffer(ctx, { samples: surf[id](), rate: surf.RATE }), 6)
+              }
+            >
+              {id}
             </button>
           </li>
         ))}

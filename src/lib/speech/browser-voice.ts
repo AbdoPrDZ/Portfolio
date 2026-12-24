@@ -17,13 +17,13 @@ export function browserVoice(): Voice | null {
   speechSynthesis.getVoices();
   let current = 0;
   return {
-    read({ text }, { pitch, rate }, { began, ended }) {
+    read({ text }, { pitch, rate, volume }, { began, ended }) {
       const mine = ++current;
       speechSynthesis.cancel();
       const voice = choose(speechSynthesis.getVoices());
       if (!voice) return;
       const words = new SpeechSynthesisUtterance(text);
-      Object.assign(words, { voice, lang: voice.lang, pitch, rate });
+      Object.assign(words, { voice, lang: voice.lang, pitch, rate, volume });
       const isMine = () => mine === current;
       words.onstart = () => isMine() && began();
       words.onend = () => isMine() && ended();

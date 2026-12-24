@@ -42,10 +42,12 @@ One city of six districts around a plaza, that a visitor can cross on foot or by
   everywhere. Cars stop at water deeper than 0.3 m and at slopes over 27°.
 - **The sun follows the visitor's local time** (`src/sim/sky/`), from the time zone only: never ask for a location. The
   clock is passed in, so every test sets its own time. Key N changes it.
-- **A car is driven by hand or drives by itself** (`src/sim/car/`). `body.ts` moves it, `boost.ts` has its store of extra
-  speed, `way.ts` plans a trip, `cars.ts` lets people in and out. The trip and the hand share nothing but the body.
-- **Drones** (`src/sim/drone/`). Those of the city are a function of time on closed ways, and a test flies every way to see that
-  nothing is in it. The one of the visitor stays under 62 m and inside the city, and never enters a building. The visitor can
+- **A car is driven by hand or drives by itself** (`src/sim/car/`). `body.ts` moves it with one of
+  its three speeds (`PACE`), `way.ts` plans a trip, `cars.ts` lets people in and out. The trip and the hand share nothing but the body.
+- **The sea has waves, and all of it uses one formula**: `src/city/kit/waves.ts` for who swims, floats or listens, and
+  `src/scene/water/waves.ts` for the picture. A test compares them. `game.time` moves them and stands still with reduced motion.
+- **Drones** (`src/sim/drone/`). Those of the city are a function of time on closed ways, also with their turbo (`paceOf`), and a test flies
+  every way to see that nothing is in it. The one of the visitor stays under 62 m and inside the city, and never enters a building. The visitor can
   end the flight anywhere and stands where they stood. The drone then flies home over all roofs by itself.
 - **Other robots live in the city** (`src/sim/crowd/`): up to 16 in the streets near the visitor, and two or three on each
   floor of the building they are in. They walk, look around, talk in pairs and sit. They are not solid, have no prompt and
@@ -77,9 +79,9 @@ One city of six districts around a plaza, that a visitor can cross on foot or by
   (`src/ui/input/`) and gives it back when it closes. With the mouse in hand the view never turns by itself on foot.
 - `noises.take()` gives each noise once, to one listener. A second one would hear nothing.
 - A step is heard when the foot meets the ground (`PLANTS` in `Visitor.tsx`). Measure it again when the movements change.
-- `gear.ts` decides what a click on Shift means. The second speed and the long jump exist only outside: `player.step` gets the highest gear
-  that the place allows. A test level without buildings counts as outside.
-- What the visitor does with their body is only a picture (`manner.ts`, and `skid.ts` for the slide). Where they are and how fast is decided in `src/sim/player/`.
+- `gear.ts` decides what a click on Shift means, on foot, in a car and with a drone. The second and third speed, the long jump and the
+  somersault exist only outside: `player.step` gets the highest gear that the place allows. A test level without buildings counts as outside.
+- What the visitor does with their body is only a picture (`manner.ts`, `skid.ts` for the slide, `dash.ts` for the fast run and the drift, `flip.ts` for the somersault). Where they are and how fast is decided in `src/sim/player/`.
 - Rooms have no size or position in the data, on purpose: the building kit makes the layout. The cross-section on `/dev/map`
   is only a drawing.
 - The ground is made of plates of 60 m (`PLATE` in `streets.ts`). On one box as large as the city the physics lifts the feet

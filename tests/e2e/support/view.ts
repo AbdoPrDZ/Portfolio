@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import axe from "axe-core";
 
 export function recordProblems(page: Page) {
   const errors: string[] = [];
@@ -9,6 +10,17 @@ export function recordProblems(page: Page) {
     if (message.type() === "warning") warnings.add(message.text());
   });
   return { errors, warnings };
+}
+
+/** The WCAG 2.2 A and AA problems that can be found without a person. */
+export async function accessibilityProblems(page: Page) {
+  await page.evaluate(axe.source);
+  return page.evaluate(async () => {
+    const { violations } = await (window as unknown as { axe: typeof axe }).axe.run({
+      runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
+    });
+    return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(" | ")}`);
+  });
 }
 
 /** Takes a picture of the 3D view without the text on top of it. */
@@ -56,6 +68,8 @@ export async function enter(page: Page, path = "/city", hour: number | null = 12
   }
   await page.goto(path);
   await expect(view(page)).toHaveAttribute("data-at", /./, { timeout: 25_000 });
+  // Behind the loading screen nobody can press anything.
+  await expect(page.getByText("The 3D view is ready")).toBeAttached({ timeout: 25_000 });
 }
 export const place = async (page: Page) => {
   const [x = 0, y = 0, z = 0] = (await view(page).getAttribute("data-at"))!.split(" ").map(Number);

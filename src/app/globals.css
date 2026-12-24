@@ -53,6 +53,23 @@
   }
 }
 
+@layer components {
+  /* A light that runs over a bar while something loads. */
+  .loading-shine {
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+    animation: shine 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes shine {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(400%);
+  }
+}
+
 /* A window that lights up. Without the animation it is simply lit. */
 @keyframes light-up {
   from {
@@ -78,5 +95,8 @@
     transition-duration: 0s !important;
     animation-duration: 0s !important;
     animation-delay: 0s !important;
+  }
+  .loading-shine {
+    display: none;
   }
 }

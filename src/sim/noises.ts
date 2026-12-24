@@ -1,7 +1,7 @@
 import type { Vec3 } from "./space.ts";
 
 /** What can be heard once, and not all the time. */
-export type NoiseId = "door-opens" | "door-shuts" | "starts" | "stops" | "knock" | "step";
+export type NoiseId = "door-opens" | "door-shuts" | "starts" | "stops" | "knock" | "step" | "boom";
 
 /** `strength` goes from 0 to 1. */
 export type Noise = { id: NoiseId; at: Vec3; strength: number };

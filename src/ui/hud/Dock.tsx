@@ -1,6 +1,7 @@
 import type { Game } from "@/sim/game";
 import { useHud } from "@/store/hud";
 import { Help } from "./Help";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { SoundSwitch } from "./SoundSwitch";
 import { TimeOfDay } from "./TimeOfDay";
 import { ViewSwitch } from "./ViewSwitch";
@@ -20,6 +21,7 @@ export function Dock({ game, hasSky }: { game: Game; hasSky: boolean }) {
         {hasSky && <TimeOfDay game={game} />}
         <SoundSwitch />
         <ViewSwitch game={game} />
+        <SettingsSwitch />
       </Help>
     </div>
   );

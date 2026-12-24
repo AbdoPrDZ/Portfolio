@@ -12,12 +12,12 @@ goes from phase to phase without waiting. Real reasons to stop: the choice of a 
 publishing, or something only the owner knows. What the owner should look at is collected under "Waiting on the user".
 
 **Since 2026-12-23 phases 18 and 19 come before phase 13.** The owner asked for a new look in one finished place first
-(blueprint, decisions 30 to 44). No other building is redesigned before they approve it.
+(blueprint, decisions 30 to 53). No other building is redesigned before they approve it.
 
 **Version 0.1.0** was made on 2026-12-23 at the wish of the owner: readme, changelog, commit and the tag `v0.1.0`. The owner
 made the public repository `AbdoPrDZ/Portfolio` on the same day, pushed the version, and put the site online with Docker.
 
-**Next step:** the owner looks at the finished place (phase 19) and approves it or says what to change. After that, the order of
+**Next step:** run all browser tests once on the present state, then tick 19.1r and 19.1s. The owner looks at the finished place (phase 19) and approves it or says what to change. After that, the order of
 the art guide, part "What comes after". Still open from before: close every other 3D page, then run `npm run measure -- city --only=work` and `--only=way`, and `measure` in b1 to b4, f1 and
 f2. With good times, tick "Tests" and "Every phase" in phases 10 to 12. Then phase 13: its drafts and a list of what is missing are in
 `.agents/knowledge/private/drafts-phase-13/README.md`.
@@ -741,6 +741,15 @@ None yet.
   `skid.ts`.
 - [x] 19.1k Faster cars with a longer boost and streaks of light (decision 43): `src/sim/car/body.ts`, `boost.ts`, `src/scene/car/streaks.ts`.
 - [x] 19.1l The sea and the road to it (decision 44): `src/city/kit/coast.ts`, `terrain.ts`, `streets.ts`, `roads.ts`, `src/scene/water/`.
+- [x] 19.1m Three speeds and three jumps on foot, with a drift (decision 45): `src/sim/player/gear.ts`, `player.ts`, `src/scene/player/dash.ts`,
+  `flip.ts`.
+- [x] 19.1n Three speeds for the car without a limit (decision 46): `src/sim/car/body.ts`, `src/ui/hud/CarPanel.tsx`.
+- [x] 19.1o Orange light, bursts and waves for the third speed, streaks and turbo for the drones (decisions 47 to 49): `src/scene/sonic.ts`,
+  `src/scene/drone/trails.ts`, `src/sim/drone/`, `src/sound/boom.ts`.
+- [x] 19.1p Waves that carry, and the sound of the sea (decision 50): `src/city/kit/waves.ts`, `src/scene/water/`, `src/sound/surf.ts`.
+- [x] 19.1q The inside of the cars (decision 51): `scripts/lib/car-cabin.ts`, `car-solids.ts`, `src/scene/car/screens.ts`, `seats.ts`.
+- [ ] 19.1r A screen with the progress while the city loads (decision 52): `src/store/loading.ts`, `src/ui/loading/`, `src/scene/Prepare.tsx`.
+- [ ] 19.1s Settings for graphics, sound and mouse (decision 53): `src/store/settings.ts`, `src/ui/settings/`.
 - [ ] 19.2 Asset pipeline: compressed models and textures, several detail levels, a licence record for each file.
 - [ ] 19.3 Quality levels that adapt to the computer.
 - [x] 19.4 Compare with the approved look, side by side.
@@ -786,15 +795,34 @@ None yet.
   dunes, a beach, a bay between two capes, waves that break, and 20 buoys that swing and shine at night. The ground is now one circle and a strip of
   180 m, for people, cars, drones and inhabitants (`src/city/kit/coast.ts`). The surf is the sound of the lake, louder and in long waves:
   no new file, and nobody has listened to it yet. The model of the city in the pavilion does not show the sea.
+- **Third speed, somersault and drift** (19.1m, 2026-12-24): 30 m/s, 108 km/h. A drift is a pose and a sound; the way itself follows the keys as
+  before. In buildings and elevators nobody gets faster than a run.
+- **The car** (19.1n): 112, 187 and 230 km/h. The store of the boost is gone, and the panel shows the present one of three speeds.
+- **Bursts and orange light** (19.1o): one draw call, only while something bursts or is that fast. The city's own fast drones make the blow
+  too, quieter with the distance. With reduced motion only the sound is left.
+- **The sea** (19.1p): waves of up to 1.15 m on a net that follows the shore, every 7.6 seconds. The surf is calculated: a deep part, a roar and
+  a hiss, at three places of the beach, each in step with the waves before it. Measured, but nobody has listened to it yet.
+- **The inside of the cars** (19.1q): about 40,000 triangles that are drawn only with the eyes of the driver or through an open door. The roof
+  follows the plates of the real one. The two screens cost two draw calls, only in there. The hands of the driver are not shown.
+- **Loading screen** (19.1r): nine real parts with weights from measured times, and no time that only passes. The start takes as long as before. The
+  city starts without somebody who does not come, after 6 seconds, and the way to the normal portfolio is always open.
+- **Settings** (19.1s): each option was measured before it was built. Only sharpness helps much: 12 ms become 8 to 9 at 60%. The shadows of what
+  moves cost about 1 ms where many people are, and the streaks and bursts some at the highest speed. Fewer plants, people or a simpler ground
+  brought nothing, so there is no option for them. Edge smoothing cannot be changed while the city runs.
+- Found on the way: from the mountain in the north somebody very fast could jump over the end of the city. The unseen wall is higher now.
 - Found on the way: steps were silent through the own eyes, because a hidden figure did not move. Repaired.
 - **Browser tests** run with 4 pages at once instead of 6, and wait longer. Six 3D pages on this graphics chip make the city about four times
   slower, and a test then looked for an open door before the door had its time.
 - 19.2 and 19.3 are only begun: compressed pictures, two levels of detail and a licence record exist, and the sharpness adapts to the
-  computer. Quality levels to choose from do not exist yet.
+  computer. Quality levels can be chosen since 19.1s.
 - **Compared** (19.4): the same 23 views before and after. No layout or collision change: the 200 automatic visits pass.
 - **Checks with the sea**: all unit tests, 200 automatic visits, 52 browser tests, both builds, types, lint, format and names. One browser test
   looked for an old help text and was corrected.
 - Found while measuring: a key press that belongs to no element broke the panel of the clock. Repaired in `TimeOfDay.tsx`.
+- **Checks with the third speeds, the waves, the inside of the cars, the loading screen and the settings** (2026-12-24): 888 unit tests, 200
+  automatic visits, both builds, types, lint, format, content and names. The 52 browser tests passed before the loading screen and the settings
+  came. With them, 56 of 59 passed while another browser used the graphics chip. The other three passed alone, after the limit of 6
+  seconds got a real clock. **Open:** one run of all 59 on the last state. The owner asked to stop here and to commit.
 
 **Speed**, on the computer of the owner (Intel UHD 630, 1920 x 1080), with the new bodies, the faster cars and the sea:
 
@@ -817,6 +845,13 @@ None yet.
 - Old and new in turns on the same day: hall 19.4 and 22.1 ms, J-ERP room 15.1 and 19.6, door 13.0 and 17.7, walking 13.3 and 15.8, street 14.4
   and 16.4. So the new look costs 2 to 5 ms.
 - Tried and not taken: less texture filtering (no difference) and no smooth edges (up to 3 ms, but it looks worse).
+- **With 19.1m to 19.1s** (2026-12-24): the last commit and the present state in turns, twice each: 13.2 and 12.8 ms before, 12.8 and 12.6 ms now for a
+  typical picture; 15.9 and 16.7 ms before, 17.7 and 15.6 ms now at the busiest place. So the new things cost nothing there, and both miss
+  12.5 ms by a little on that night. At most 132 draw calls and 781k triangles, 5.2 MB before walking, no late program, +6.4 % memory.
+- A single round before that gave 14.9 and 20.1 ms, and 60 of 3,197 pictures came late on the lap. The owner's browser was in use on
+  that night, and the lap was not repeated in turns. **Open:** `measure -- city --only=way` on a free computer.
+- Inside a car, and with the extra turbo at night, pictures may need more than 16.7 ms. That was only measured while other programs were busy.
+- Two shapes more are in memory after some rounds, and then it stays at 131. They belong to shells of buildings that are built again.
 - One shape more is in memory after the second round in the city, and then the number stays the same for nine rounds. It is something that was seen
   later for the first time, not a leak.
 
@@ -1075,6 +1110,12 @@ None yet.
 | 2026-12-23 | 19, 22 | The sea is in the south, and the city is a circle and a strip | Asked by the owner. In the north is the lake, and in the south the land is lowest and no district is in the way |
 | 2026-12-23 | 19 | In the water an unseen wall ends the city, shown by buoys | A hedge cannot stand in the sea, and nobody may swim for minutes to nowhere |
 | 2026-12-23 | 19 | The surf uses the sound of the lake | A second recording would only repeat it. Its long waves are made by the volume |
+| 2026-12-24 | 19 | Three speeds on foot, for the car and for the drone, all with clicks on Shift | Decisions 45, 46, 49. One rule for everything that moves |
+| 2026-12-24 | 19 | The store of the car's boost is removed, not only made larger | The owner wants no limit, and a bar that never changes says nothing |
+| 2026-12-24 | 19 | The surf is calculated and no longer the sound of the lake | Decision 50. Only so it can be heard when a wave is seen to break. This replaces the row of 2026-12-23 |
+| 2026-12-24 | 19 | O opens the settings; Automatic, High, Medium and Low are words for several settings together | Decision 53. The settings stand at the side, so everybody sees at once what a change does |
+| 2026-12-24 | 19 | Number of people, plants and distance cannot be set | Measured: they do not make the picture faster, and hidden people would still stand in the way |
+| 2026-12-24 | 19 | The inside of the car is built in code and is part of the car's file | The free model has none. No new asset, no licence, and no sign of a maker |
 
 ## Waiting on the user
 
@@ -1092,7 +1133,7 @@ None yet.
 | Walk, run and jump on `/city`: does it feel right? Speed, camera, height of a jump | Fine-tuning at any time | The values stay as measured |
 | Look at the 24 guides on `/dev/robots` with their new body, and listen to one: do they look and sound right? | Changes before every building gets its robot | They stay |
 | **Walk from the plaza to the ERP & Odoo Tower on `/city`, and through all its floors with Ledger** (9.7). May the other buildings be built this way? | "Done when" of phase 9; corrections for all buildings at once | The work goes on this way, and corrections come later into the kit |
-| Drive the car on `/city`: speed, steering, drift and boost. Do they feel right? | Fine-tuning at any time | The values stay as they are |
+| Drive the car on `/city` with its three speeds, and look around in it with V: does it feel right? | Fine-tuning at any time | The values stay as they are |
 | Look at the visitor and at the inhabitants with their two new bodies: are they what you wanted? Should the visitor have the other one? Enough of them? | Changes in number, looks and movements | They stay as they are |
 | **Close other 3D pages before the next `measure`**, or say when the computer is free | The times of phases 10 to 12 | They stay open |
 | Listen to the city, the car and the joints of the robots: do the sounds feel real? What is too loud or too quiet? | The rest of 10C.9 | They stay as measured |
@@ -1102,7 +1143,7 @@ None yet.
 | Play with the car on the test track of the Robotics Workshop: is it fun, and clear without help? | Fine-tuning at any time | It stays as it is |
 | The repository is public and pushed, with `.agents/knowledge/` in it (profile, open questions, conflicts between the CVs). Is that what you want? | Nothing now | It stays as it is |
 | **Walk from the street to the ERP & Odoo Tower and through all its floors. Is this the look of the whole city?** | "Done when" of phases 18 and 19, and every other building | Nothing else is redesigned |
-| Drive to the sea, walk on the beach and swim out: is it what you wanted? Does the surf sound right? | Fine-tuning at any time | It stays as it is |
+| Drive to the sea, walk on the beach and swim out in the waves: is it what you wanted? Does the new surf sound right? | Fine-tuning at any time | It stays as it is |
 | Fly the drone from the plaza: speed, height, turning. Does it feel right? | Fine-tuning at any time | The values stay as they are |
 | Pictures of J-ERP, or a yes to run it on this computer and take them | The picture places of the project exhibition | They show drawings made from its code |
 | The address of a live demo, if a project has one | The demo link in its exhibition | No link is shown |

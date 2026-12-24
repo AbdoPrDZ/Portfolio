@@ -15,6 +15,8 @@ export type Airway = {
   points: AirPoint[];
   /** Metres per second. */
   speed: number;
+  /** The same while it uses its turbo, now and then. Only on a way without narrow bends. */
+  turbo?: number;
   /** It carries a parcel. The others carry only their camera. */
   hasCargo: boolean;
 };
@@ -72,12 +74,14 @@ export function airwaysOf({
       id: "ring",
       points: round([0, 0], [radius, radius], HIGH.ring, { points: 26 }),
       speed: 9,
+      turbo: 26,
       hasCargo: true,
     },
     {
       id: "ring-back",
       points: round([0, 0], [radius - 9, radius - 9], HIGH.back, { points: 24, way: -1 }),
       speed: 11,
+      turbo: 29,
       hasCargo: true,
     },
     {
@@ -90,6 +94,7 @@ export function airwaysOf({
       id: "over",
       points: round([0, 0], [178, 178], HIGH.over, { points: 26, way: -1 }),
       speed: 13,
+      turbo: 34,
       hasCargo: true,
     },
     {

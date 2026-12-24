@@ -1,12 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { LoadingScreen } from "@/ui/loading/LoadingScreen";
 
-const loading = () => (
-  <p role="status" className="grid h-full place-items-center text-mist">
-    Loading the 3D view
-  </p>
-);
+// The same screen goes on when the 3D code is there, so its bar never starts again.
+const loading = () => <LoadingScreen />;
 
 // Every 3D package is in its own download, which only the pages that show one of these load.
 

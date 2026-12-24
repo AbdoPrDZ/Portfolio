@@ -1,6 +1,7 @@
 import type { Input } from "@/sim/game";
 import { clamp } from "@/sim/space";
 import { useHud } from "@/store/hud";
+import { useSettings } from "@/store/settings";
 
 /** Physical keys, so they are at the same place on every keyboard. */
 const KEYS = {
@@ -54,6 +55,13 @@ export function createControls(view: HTMLElement) {
   const look = { turn: 0, tilt: 0, zoom: 0 };
   const listeners = new AbortController();
   const { signal } = listeners;
+
+  /** The hand moved so far, in pixels. */
+  function lookBy(dx: number, dy: number, speed: number) {
+    const { mouse, flipped } = useSettings.getState();
+    look.turn -= dx * speed * mouse;
+    look.tilt += dy * speed * mouse * (flipped ? -1 : 1);
+  }
 
   function letGo() {
     held.clear();
@@ -146,8 +154,7 @@ export function createControls(view: HTMLElement) {
       if (isLooking()) {
         const { movementX, movementY } = event;
         if (Math.abs(movementX) > JUMP || Math.abs(movementY) > JUMP) return;
-        look.turn -= movementX * LOOK.mouse;
-        look.tilt += movementY * LOOK.mouse;
+        lookBy(movementX, movementY, LOOK.mouse);
         return;
       }
       const pointer = pointers.get(event.pointerId);
@@ -157,9 +164,7 @@ export function createControls(view: HTMLElement) {
         useHud.setState({ stick: { x: pointer.x, y: pointer.y, dx, dy } });
         return;
       }
-      const speed = event.pointerType === "touch" ? LOOK.touch : LOOK.drag;
-      look.turn -= dx * speed;
-      look.tilt += dy * speed;
+      lookBy(dx, dy, event.pointerType === "touch" ? LOOK.touch : LOOK.drag);
       Object.assign(pointer, { x: event.clientX, y: event.clientY });
     },
     { signal },

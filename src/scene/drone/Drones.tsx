@@ -23,6 +23,7 @@ import type { Game } from "@/sim/game";
 import { PEOPLE } from "@/sim/people";
 import { headingTo } from "@/sim/space";
 import { CLEAR, droneShapes, HUBS, SOLID } from "./shapes";
+import { createCityTrails, createOwnTrail } from "./trails";
 
 /** Those of the city carry parcels, so they are larger than the one that a visitor flies. */
 const LARGE = 1.8;
@@ -228,17 +229,36 @@ function createSwarm(drones: AllDrones, skin: Skin) {
   };
 }
 
-/** The drones over the city, and those that wait for a pilot. */
+/** The drones over the city, those that wait for a pilot, and the light behind them. */
 export function Drones({ game, skin }: { game: Game; skin: Skin }) {
   const { drones } = game;
   const swarm = useMemo(() => drones && createSwarm(drones, skin), [drones, skin]);
+  const trails = useMemo(
+    () => drones && { city: createCityTrails(drones.city), own: createOwnTrail() },
+    [drones],
+  );
   useEffect(() => () => swarm?.dispose(), [swarm]);
-  useFrame(({ camera }, delta) => swarm?.frame(game, camera.position, Math.min(delta, 0.1)));
-  if (!swarm) return null;
+  useEffect(
+    () => () => {
+      trails?.city.dispose();
+      trails?.own.dispose();
+    },
+    [trails],
+  );
+  useFrame(({ camera }, delta) => {
+    const seconds = Math.min(delta, 0.1);
+    swarm?.frame(game, camera.position, seconds);
+    if (!drones) return;
+    trails?.city.frame(drones, game.between);
+    trails?.own.frame(game, drones, seconds);
+  });
+  if (!swarm || !trails) return null;
   return (
     <>
       <primitive object={swarm.solid} />
       <primitive object={swarm.glass} />
+      <primitive object={trails.city.mesh} />
+      <primitive object={trails.own.mesh} />
     </>
   );
 }

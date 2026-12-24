@@ -149,14 +149,17 @@ describe("jumping", () => {
     expect(feet(game).y).toBeCloseTo(0, 1);
   });
 
-  it("jumps again in the air only once", async () => {
+  it("jumps again in the air twice, and never more", async () => {
     const game = await play(playground);
     hold(game, { jump: true }, 0.3);
-    hold(game, { jump: true }, 0.4);
-    const height = feet(game).y;
-    expect(height).toBeGreaterThan(1.8);
-    hold(game, { jump: true }, 0.4);
-    expect(feet(game).y).toBeLessThan(height);
+    hold(game, { jump: true }, 0.3);
+    const second = feet(game).y;
+    expect(second).toBeGreaterThan(1.8);
+    hold(game, { jump: true }, 0.45);
+    const third = feet(game).y;
+    expect(third).toBeGreaterThan(second + 1);
+    hold(game, { jump: true }, 0.6);
+    expect(feet(game).y).toBeLessThan(third);
   });
 });
 
@@ -201,7 +204,7 @@ describe("walls", () => {
           0.5,
           () => {
             const { x, y, z } = feet(game);
-            if (Math.max(Math.abs(x), Math.abs(z)) > GROUND / 2 || y < -0.05 || y > 8) {
+            if (Math.max(Math.abs(x), Math.abs(z)) > GROUND / 2 || y < -0.05 || y > 11) {
               throw new Error(`Left the playground at ${x}, ${y}, ${z}`);
             }
           },

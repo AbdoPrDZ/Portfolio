@@ -14,5 +14,5 @@ export function createMixer(ctx: BaseAudioContext) {
     gain.connect(master);
     return gain;
   };
-  return { master, car: bus(), city: bus() };
+  return { master, car: bus(), city: bus(), drones: bus() };
 }

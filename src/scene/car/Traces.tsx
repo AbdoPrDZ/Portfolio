@@ -19,9 +19,12 @@ const WET = 0.02;
 /** Clouds for each second and each wheel, at the strongest. */
 const CLOUDS = { road: 19, grass: 12, calm: 0.35 };
 const COLOURS = { rubber: [0.97, 0.97, 1], dust: [0.5, 0.4, 0.27] } as const;
-/** Where the flames of a boost come out, in metres from the middle of the car, and how long they are. */
-const PIPES = { side: 0.58, high: 0.36, along: CAR.rear + 0.12, long: 0.95 };
-const FLAME = [0.08, 0.3, 1] as const;
+/**
+ * Where the flames of a boost come out, in metres from the middle of the car, and how long they are: with the turbo, and
+ * with the extra turbo.
+ */
+const PIPES = { side: 0.58, high: 0.36, along: CAR.rear + 0.12, long: 0.95, longer: 1.55 };
+const FLAME = { turbo: [0.08, 0.3, 1], extra: [1, 0.3, 0.04] } as const;
 /** How much light the flames give to the street. */
 const GLOW = { day: 7, night: 6 };
 
@@ -48,6 +51,8 @@ function createTraces(cars: Cars, game: Game) {
   }));
   let last: Car | null = null;
   let burns = 0;
+  /** How much of the flames is that of the extra turbo. */
+  let hot = 0;
   let drawn = 0;
   const chance = (by: number) => (Math.random() - 0.5) * 2 * by;
 
@@ -95,19 +100,23 @@ function createTraces(cars: Cars, game: Game) {
   }
 
   function flames(car: Car | null, seconds: number) {
-    const goal = car?.body.boost.on ? 1 : 0;
+    const goal = car?.body.boost ? 1 : 0;
     const { value: light } = air.uniforms.uTail;
     if (goal === 0 && burns === 0) return;
     burns = mix(burns, goal, ease(goal ? 14 : 9, seconds));
+    hot = mix(hot, Number(car?.body.boost === 2), ease(9, seconds));
     if (!car || burns < 0.02) {
-      burns = light.y = 0;
+      burns = hot = light.y = light.w = 0;
       smoke.quench();
       return;
     }
     const { at, heading, pitch } = car.body.view(game.between);
     const each = FLAMES / 2;
     const flickers = isCalm() ? 1 : 0.82 + Math.random() * 0.36;
-    const long = PIPES.long * burns * flickers;
+    const long = mix(PIPES.long, PIPES.longer, hot) * burns * flickers;
+    const { turbo, extra } = FLAME;
+    const colour = [0, 1, 2].map((k) => mix(turbo[k]!, extra[k]!, hot)) as [number, number, number];
+    light.w = hot;
     // They light up the street and the rear of the car.
     light.y = burns * flickers * mix(GLOW.day, GLOW.night, air.uniforms.uNight.value);
     for (let i = 0; i < FLAMES; i++) {
@@ -120,9 +129,9 @@ function createTraces(cars: Cars, game: Game) {
       );
       smoke.burn(i, {
         at: spot,
-        size: mix(0.5, 0.2, part) * (0.6 + 0.4 * burns),
+        size: mix(0.5, 0.2, part) * (0.6 + 0.4 * burns) * (1 + hot * 0.3),
         thick: burns * mix(1, 0.35, part),
-        colour: FLAME,
+        colour,
       });
     }
   }
@@ -149,7 +158,7 @@ function createTraces(cars: Cars, game: Game) {
       smoke.points.visible = drawn <= FIRST || !smoke.isEmpty;
     },
     dispose() {
-      air.uniforms.uTail.value.y = 0;
+      air.uniforms.uTail.value.y = air.uniforms.uTail.value.w = 0;
       tracks.dispose();
       smoke.dispose();
       streaks.dispose();

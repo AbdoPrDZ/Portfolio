@@ -2,14 +2,17 @@ import { InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 import { land } from "@/city/data/land";
 import { buoys } from "@/city/kit/coast";
 import { shapesGeometry } from "../paint";
+import type { Vec3 } from "@/sim/space";
 import type { Skin } from "../skins/base";
 import { surfacesOf } from "../surfaces";
 
 // The buoys on the sea: they show where the water of the city ends, and swing on its waves.
 
 const COLOURS = { hull: "#c8452b", band: "#eef0ec", steel: "#3b444d", lamp: "#7fe3ff" };
-/** So far they lean to a side, in radians, and rise and sink, in metres. */
-const SWINGS = { leans: 0.13, rises: 0.11 };
+/** So far they lean to a side by themselves, in radians, and so much of the slope of a wave they take on. */
+const SWINGS = { leans: 0.13, slope: 0.7 };
+
+const EAST = new Vector3(1, 0, 0);
 
 export function createBuoys(skin: Skin) {
   const geometry = shapesGeometry([
@@ -47,16 +50,19 @@ export function createBuoys(skin: Skin) {
     new Vector3(),
     new Vector3(1, 1, 1),
   ];
-  const axis = new Vector3();
+  const [axis, leans] = [new Vector3(), new Quaternion()];
   return {
     mesh,
-    /** `time` in seconds: the same that moves the waves. */
-    frame(time: number) {
+    /** `time` in seconds: the same that moves the waves. `wave` says how high they are at a place. */
+    frame(time: number, wave: (at: Vec3) => number) {
       places.forEach(([x, y], i) => {
         const when = time * 1.15 + x * 0.11 + y * 0.07;
         axis.set(Math.sin(i * 2.4), 0, Math.cos(i * 2.4));
         turn.setFromAxisAngle(axis, Math.sin(when) * SWINGS.leans);
-        at.set(x, land.sea.level + Math.sin(when * 0.8 + 1) * SWINGS.rises, -y);
+        const high = wave(at.set(x, 0, -y));
+        const slope = Math.atan(high - wave(at.set(x, 0, -y - 1))) * SWINGS.slope;
+        turn.premultiply(leans.setFromAxisAngle(EAST, slope));
+        at.set(x, land.sea.level + high, -y);
         mesh.setMatrixAt(i, matrix.compose(at, turn, one));
       });
       mesh.instanceMatrix.needsUpdate = true;

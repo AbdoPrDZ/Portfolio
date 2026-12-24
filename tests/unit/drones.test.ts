@@ -5,7 +5,7 @@ import { city } from "@/city/data/city";
 import { districts } from "@/city/data/districts";
 import { createAir } from "@/sim/drone/air";
 import { BOUNDS, DRONE, FLIES } from "@/sim/drone/flight";
-import { GEARS } from "@/sim/drone/drones";
+import { GEARS, paceOf } from "@/sim/drone/drones";
 import { createWay } from "@/sim/drone/way";
 import { NO_INPUT, type Game, type Input } from "@/sim/game";
 import { cityLevel } from "@/sim/levels/city";
@@ -37,7 +37,10 @@ describe("the air over the city", () => {
 });
 
 describe("the drones that work in the city", () => {
-  it.each(traffic.ways)("$id flies around, and nothing is in its way", ({ points, speed }) => {
+  it.each(traffic.ways)("$id flies around, and nothing is in its way", (one) => {
+    const { points } = one;
+    // Where it can have its turbo it is that fast, in every bend.
+    const speed = one.turbo ?? one.speed;
     const way = createWay(points);
     expect(way.length).toBeGreaterThan(80);
     let last = way.pose(0, speed);
@@ -53,6 +56,27 @@ describe("the drones that work in the city", () => {
       expect(Math.abs(turnBetween(last.heading, now.heading)), about).toBeLessThan(0.16);
       last = now;
     }
+  });
+
+  it("have a turbo now and then, that comes and goes softly", () => {
+    const fast = traffic.ways.filter(({ turbo }) => turbo);
+    expect(fast.length).toBeGreaterThan(1);
+    for (const { speed, turbo = 0 } of fast) {
+      let last = paceOf({ speed, turbo }, 0);
+      let [slowest, fastest] = [Infinity, 0];
+      for (let time = 0.1; time < 60; time += 0.1) {
+        const now = paceOf({ speed, turbo }, time);
+        // What it flew fits how fast it was, also where one round ends and the next one begins.
+        expect((now.metres - last.metres) / 0.1).toBeCloseTo((now.speed + last.speed) / 2, 1);
+        expect(Math.abs(now.speed - last.speed) / 0.1, `${time}`).toBeLessThan(14);
+        [slowest, fastest] = [Math.min(slowest, now.speed), Math.max(fastest, now.speed)];
+        last = now;
+      }
+      expect(slowest).toBeCloseTo(speed);
+      expect(fastest).toBeCloseTo(turbo, 0);
+    }
+    // Without one it is always as fast.
+    expect(paceOf({ speed: 5 }, 12)).toEqual({ metres: 60, speed: 5, rush: 0 });
   });
 });
 
@@ -126,7 +150,7 @@ describe("flying", () => {
     const at = { ...drone.flight.at };
     hold(game, { y: 1, up: true }, 2);
     expect(turnBetween(headingTo(at, drone.flight.at), heading)).toBeCloseTo(0, 1);
-    expect(drone.flight.speed).toBeGreaterThan(FLIES.normal * 0.9);
+    expect(drone.flight.speed).toBeGreaterThan(FLIES.ahead[0] * 0.9);
     expect(drone.flight.at.y).toBeGreaterThan(at.y + 7);
     hold(game, { down: true }, 0.8);
     expect(drone.flight.climbs).toBeLessThan(-3);
@@ -137,6 +161,24 @@ describe("flying", () => {
     // The mouse turns it.
     look(game, 1, 1.2);
     expect(turnBetween(heading, drone.flight.view().heading)).toBeCloseTo(1.2, 0);
+  });
+
+  it("is fast with one click and has a turbo with two, up to the edge of the city", async () => {
+    const { game, drone } = await pilot();
+    hold(game, { up: true }, GEARS.all + 4);
+    const click = (seconds: number) => {
+      hold(game, { y: 1, up: true, faster: true }, STEP);
+      hold(game, { y: 1, up: true }, seconds);
+    };
+    click(1.6);
+    expect(drone.flight.speed).toBeGreaterThan(FLIES.ahead[1] * 0.9);
+    expect(drone.flight.speed).toBeLessThanOrEqual(FLIES.ahead[1]);
+    expect(drone.flight.rush).toBe(0);
+    click(2);
+    expect(drone.flight.speed).toBeGreaterThan(FLIES.ahead[2] * 0.9);
+    expect(drone.flight.rush).toBeGreaterThan(0.7);
+    click(2.4);
+    expect(drone.flight.speed).toBeLessThan(FLIES.ahead[0] * 1.2);
   });
 
   it("turns with two keys as well, and not when the mouse does it", async () => {
@@ -228,17 +270,22 @@ describe("flying", () => {
     const pads = traffic.pads;
     const { game, drones, drone } = await pilot(pads[seed % pads.length]!.id);
     hold(game, {}, GEARS.all + 0.3);
+    let fastest = 0;
     for (let i = 0; i < 40; i++) {
       const intent = {
         move: { x: random() * 2 - 1, y: random() * 1.4 - 0.4 },
-        run: random() < 0.6,
+        run: random() < 0.3,
         brake: random() < 0.3,
         sink: random() < 0.35,
       };
       const turn = (random() - 0.5) * 3;
+      // Most of them fly with the turbo.
+      for (let clicks = Math.floor(random() * 3); clicks > 0; clicks--)
+        look(game, STEP, 0, { ...intent, run: false, faster: true });
       for (let part = 0; part < 6; part++) {
         look(game, 0.25, turn, intent);
         const { at } = drone.flight;
+        fastest = Math.max(fastest, drone.flight.speed);
         const about = `at ${at.x.toFixed(1)} ${at.y.toFixed(1)} ${at.z.toFixed(1)}`;
         expect(air.isFree(at, DRONE.radius - 0.12), about).toBe(true);
         expect(at.y, about).toBeGreaterThan(air.floor(at.x, at.z) + 0.4);
@@ -246,6 +293,7 @@ describe("flying", () => {
         expect(roomInside([at.x, -at.z]), about).toBeGreaterThanOrEqual(BOUNDS.edge - 0.1);
       }
     }
+    expect(fastest).toBeGreaterThan(FLIES.ahead[1] + 4);
     expect(drones.flies).toBe(true);
     game.interact();
     hold(game, {}, 0.4);

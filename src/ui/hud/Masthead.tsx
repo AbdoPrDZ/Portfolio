@@ -6,7 +6,7 @@ import { useHud } from "@/store/hud";
 
 /** The name of the city, and the ways out of it. What it says to somebody who arrives goes once they walk. */
 export function Masthead({ children }: { children: ReactNode }) {
-  const hasMoved = useHud((hud) => hud.moved);
+  const hasMoved = useHud((hud) => hud.moved || hud.setting);
   const isReading = useHud((hud) => hud.reading !== null);
   const link = "rounded-full px-3.5 py-2 hover:bg-white/15";
   return (

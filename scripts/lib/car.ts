@@ -2,7 +2,9 @@
 // Its colours are left out: each point says only what it is made of, and how much light of the sky it gets.
 
 import { CAR_PARTS, partPlace, type CarPart } from "../../src/scene/car/parts.ts";
-import { cabin, inDoor, lining, mirrored, steering } from "./car-doors.ts";
+import { cabin, doorPanel, steering } from "./car-cabin.ts";
+import { innerOf, inDoor, lining } from "./car-doors.ts";
+import { mirrored, soft, tidy, together, type V3 } from "./car-solids.ts";
 import { lightIn, outside } from "./corners.ts";
 import { openModel, readNumbers } from "./glb.ts";
 import type { Packed } from "./objects.ts";
@@ -10,7 +12,6 @@ import type { Shape } from "./simplify.ts";
 import { thin } from "./thin.ts";
 import { facing, turned, type Profile } from "./turned.ts";
 
-type V3 = [number, number, number];
 /** Four rows of four numbers, column after column, as in the file. */
 type Matrix = number[];
 
@@ -84,7 +85,7 @@ const PLATES: { corners: [V3, V3, V3, V3]; looks: V3 }[] = [
 
 /**
  * Dark boxes inside the body, so that no daylight comes through its gaps. From one corner to the other, on the site. The
- * first ones are for the car that is far away, and the others leave room for its seats.
+ * first ones fill a car that is shut, and the others leave room for its seats.
  */
 const CORE: [V3, V3][] = [
   [
@@ -100,17 +101,22 @@ const CORE: [V3, V3][] = [
 const AROUND_SEATS: [V3, V3][] = [
   [
     [-0.62, 0.34, -2.3],
-    [0.62, 0.98, -0.66],
-  ],
-  [
-    [-0.5, 0.98, -1.15],
-    [0.5, 1.3, -0.66],
+    [0.62, 0.98, -1.42],
   ],
   [
     [-0.62, 0.34, 0.86],
     [0.62, 0.9, 1.9],
   ],
 ];
+
+/** So much light every corner in the car gets from its walls, and how much brighter the rest is than the sky alone. */
+const BOUNCES = 0.42;
+const BRIGHTER = 2.2;
+/** The same light everywhere, for what turns. */
+const shaded = (shape: Shape, light: number): Shape => ({
+  ...shape,
+  pictures: shape.pictures.map((v, i) => (i % 2 ? light : v)),
+});
 
 type Piece = { name: string; part: CarPart; shape: Shape };
 
@@ -169,18 +175,6 @@ function piecesOf(file: string): Piece[] {
   };
   for (const root of json.scenes[0].nodes) visit(root, SAME, "");
   return pieces;
-}
-
-function together(shapes: Shape[]): Shape {
-  const whole: Shape = { places: [], lights: [], pictures: [], order: [] };
-  for (const { places, lights, pictures, order } of shapes) {
-    const first = whole.places.length / 3;
-    for (const v of places) whole.places.push(v);
-    for (const v of lights) whole.lights.push(v);
-    for (const v of pictures) whole.pictures.push(v);
-    for (const i of order) whole.order.push(i + first);
-  }
-  return whole;
 }
 
 const limits = ({ places }: Shape) =>
@@ -251,7 +245,7 @@ function only(shape: Shape, wants: (middle: V3, looks: V3) => boolean): Shape {
     ) as [V3, V3];
     if (wants(middle, looks)) kept.push(...own);
   }
-  return { ...shape, order: kept };
+  return tidy({ ...shape, order: kept });
 }
 
 /** The panes around the seats have rolled seams of tiny triangles. Without what looks into the car they end cleanly. */
@@ -262,10 +256,6 @@ const pane = (shape: Shape) =>
     return to[0] * lx + to[1] * ly + to[2] * lz > 0.5 * Math.hypot(...to) * Math.hypot(lx, ly, lz);
   });
 
-const soft = (from: number, to: number, x: number) => {
-  const part = Math.min(1, Math.max(0, (x - from) / (to - from)));
-  return part * part * (3 - 2 * part);
-};
 /** The plates around the wheels bulge to the outside, softly, so the wider wheels fit under them. */
 const wide = ([x, y, z]: V3): V3 => {
   const far = Math.min(
@@ -360,9 +350,47 @@ const BACK: Profile = [
   [0.0, 0],
 ];
 
+/** Behind its seats the free model has a wall and a shelf, which nobody sees from outside. Here others stand there. */
+const isBehindSeats = ([x, y, z]: V3) =>
+  Math.abs(x) < 0.72 && y > 0.94 && y < 1.21 && z < -0.93 && z > -1.95;
+/** The front edge of the dark band over the rear window. Only those who sit in the car see it. */
+const isRoofEdge = ([, y, z]: V3, [, , ahead]: V3) =>
+  ahead > 0.9 && y > 1.36 && z < -0.99 && z > -1.05;
+
+/** The roof and its posts from below: over this height, between these places along the car, and so far under the plate. */
+const CEILING = { over: 1.03, from: -1.78, to: 0.98, under: 0.016, triangles: 2_400 };
+/** Before and behind the panes at both ends only the posts beside them belong to it, and not the plates under them. */
+const isCeiling = ([x, y, z]: V3, [, up]: V3) =>
+  y > CEILING.over &&
+  z > CEILING.from &&
+  z < CEILING.to &&
+  (z < 0.55 || (up < 0.6 && Math.abs(x) > 0.55)) &&
+  (z > -0.95 || Math.abs(x) > 0.58 || y > 1.31);
+/** The plates of the car from the inside. Where it has panes, they stay open. */
+function ceiling(shape: Shape): Shape {
+  const { under, triangles } = CEILING;
+  const plates = thin(only(shape, isCeiling), triangles);
+  const { places, lights, pictures, order } = plates;
+  return {
+    places: places.map((v, i) => v - lights[i]! * under),
+    lights: lights.map((v) => -v),
+    pictures: asRoof(pictures),
+    order: order.map((_, i) => order[i - (i % 3) + [0, 2, 1][i % 3]!]!),
+  };
+}
+const asRoof = (pictures: number[]) => pictures.map((v, i) => (i % 2 ? v : partPlace("roof")));
+
 /** So many triangles are left of each thing, near the visitor and far from them. */
 const LEFT = {
-  near: { paint: 11_500, trim: 7_200, rest: 4_600, glass: 600, rim: 3_600, brake: 700 },
+  near: {
+    paint: 11_500,
+    trim: 7_200,
+    rest: 4_600,
+    glass: 600,
+    rim: 3_600,
+    brake: 700,
+    cabin: 27_000,
+  },
   door: { paint: 1_500, trim: 500, rest: 500 },
   far: { body: 3_000, door: 260, glass: 60, rim: 260 },
 };
@@ -395,7 +423,7 @@ export function carShapes(file: string): Packed[] {
     const order: number[] = [];
     for (let i = 0; i < all.order.length; i += 3)
       if (places.has(all.pictures[all.order[i]! * 2]!)) order.push(...all.order.slice(i, i + 3));
-    return { ...all, order };
+    return tidy({ ...all, order });
   };
   const lighter = (all: Shape, left: { paint: number; trim: number; rest: number }) =>
     together([
@@ -413,18 +441,32 @@ export function carShapes(file: string): Packed[] {
       ),
     ]);
   const isDoor = ([x, y, z]: V3) => Math.abs(x) > 0.45 && inDoor(y, z + MIDDLE);
-  const near = lighter(
+  const outer = lighter(
     only(seen, (at) => !isDoor(at)),
     LEFT.near,
   );
+  const dark = share(outer, (part) => part === "trim");
+  const near = together([
+    share(outer, (part) => part !== "trim"),
+    only(dark, (at, looks) => !isBehindSeats(at) && !isRoofEdge(at, looks)),
+  ]);
+  const edge = only(dark, isRoofEdge);
   const doors = [1, -1].map((side) =>
     lighter(
       only(seen, (at) => isDoor(at) && at[0] * side > 0),
       LEFT.door,
     ),
   );
-  const [core, seats] = [together(CORE.map(box)), together(cabin(MIDDLE))];
-  const around = together([seats, ...AROUND_SEATS.map(box)]);
+  const [core, around] = [CORE, AROUND_SEATS].map((boxes) => together(boxes.map(box))) as [
+    Shape,
+    Shape,
+  ];
+  const isPane = (part: CarPart) => part === "window";
+  const plates = (all: Shape) => share(all, (part) => !isPane(part));
+  const inside = together([
+    ...cabin(MIDDLE, ceiling(share(near, (part) => part === "paint" || part === "trim"))),
+    { ...edge, pictures: asRoof(edge.pictures) },
+  ]);
   const far = together([thin(near, LEFT.far.body), core]);
   const farDoors = doors.map((door) => thin(door, LEFT.far.door));
   // The glass at the back looks to the inside in the file, and nobody misses it.
@@ -471,23 +513,35 @@ export function carShapes(file: string): Packed[] {
       ]),
     ),
   );
-  // The seats get the light that comes in while the doors are open.
-  const inner = lining(MIDDLE);
+  // Into the car the light comes through its panes. In there it goes from wall to wall, so no corner is black.
+  const shell = [plates(near), ...doors.map(plates), around];
+  const litInside = (shape: Shape, others: Shape[]): Shape => {
+    const { pictures } = lit(shape, [...shell, ...others]);
+    return {
+      ...shape,
+      pictures: pictures.map((v, i) =>
+        i % 2 ? BOUNCES + (1 - BOUNCES) * Math.min(1, v * BRIGHTER) : v,
+      ),
+    };
+  };
+  const panel = doorPanel(lining(MIDDLE), innerOf);
   const closed = [near, core, ...standing];
   return [
     {
       name: "body",
       shape: together([lit(near, [core, ...doors, ...standing]), lit(around, [near])]),
     },
+    { name: "core", shape: lit(core, [near]) },
+    { name: "cabin", shape: litInside(inside, [panel, mirrored(panel)]) },
     { name: "body-far", shape: lit(far, [...farDoors, ...standing]) },
     ...["left", "right"].flatMap((side, i) => [
       {
         name: `door-${side}`,
-        shape: together([lit(doors[i]!, closed), lit(i ? mirrored(inner) : inner)]),
+        shape: together([lit(doors[i]!, closed), litInside(i ? mirrored(panel) : panel, [inside])]),
       },
       { name: `door-${side}-far`, shape: lit(farDoors[i]!, closed) },
     ]),
-    { name: "steering", shape: lit(together(steering())) },
+    { name: "steering", shape: shaded(together(steering()), 0.75) },
     { name: "glass", shape: thin(lamps, LEFT.near.glass) },
     { name: "glass-far", shape: thin(lamps, LEFT.far.glass) },
     { name: "wheel", shape: lit(wheel, [], true) },

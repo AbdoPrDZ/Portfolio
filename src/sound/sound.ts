@@ -1,6 +1,7 @@
 import { readSounds } from "@/lib/audio/bank";
 import type { Game } from "@/sim/game";
 import { clamp, groundDistance } from "@/sim/space";
+import type { Volume } from "@/store/settings";
 import { createCarSound, hearCar, type CarSound } from "./car";
 import { createCityNoises, type CityNoises } from "./city";
 import { createDroneSound, type DroneSound } from "./drone";
@@ -8,6 +9,8 @@ import { createMixer } from "./mixer";
 
 /** While a robot speaks, everything else is so much quieter. */
 const LISTENS = { car: 0.55, city: 0.4 };
+/** Half of a slider is half as loud for the ears, and not for the loudspeaker. */
+const loudness = (volume: number) => volume * volume;
 /** In metres: so far away a door or a knock is half as loud. */
 const HALF = 7;
 /** Seconds that a change is planned before it is heard, so it is never late. */
@@ -42,7 +45,7 @@ export function createSound() {
     const around = await load("/assets/sounds/city.bin");
     if (gone) return;
     city = createCityNoises(sounds, mixer.city, around);
-    drones = createDroneSound(sounds, mixer.city);
+    drones = createDroneSound(sounds, mixer.drones);
     state = "plays";
     const own = await load("/assets/sounds/car.bin");
     if (!gone) car = createCarSound(sounds, mixer.car, own);
@@ -79,16 +82,19 @@ export function createSound() {
     rest,
 
     /** Once for each picture. */
-    frame(game: Game, isSpeaking: boolean) {
+    frame(game: Game, isSpeaking: boolean, volume: Volume) {
       // Also taken when nobody hears it: otherwise everything of the last minutes would come at once.
       const heard = game.noises.take();
       if (!ctx || !mixer || !city || ctx.state !== "running") return;
       const at = ctx.currentTime + AHEAD;
-      for (const [bus, quiet] of [
-        [mixer.car, LISTENS.car],
-        [mixer.city, LISTENS.city],
+      const { all, city: around, vehicles } = volume;
+      for (const [bus, quiet, wanted] of [
+        [mixer.car, LISTENS.car, vehicles],
+        [mixer.drones, LISTENS.city, vehicles],
+        [mixer.city, LISTENS.city, around],
       ] as const)
-        bus.gain.setTargetAtTime(isSpeaking ? quiet : 1, at, 0.25);
+        bus.gain.setTargetAtTime((isSpeaking ? quiet : 1) * loudness(wanted), at, 0.25);
+      mixer.master.gain.setTargetAtTime(loudness(all), at, 0.05);
       const ears = game.eye().at;
       city.follow(game, at);
       drones?.follow(game, at);
@@ -97,7 +103,7 @@ export function createSound() {
         car.horn(game.cars.horn, at);
       }
       for (const one of heard) {
-        if (one.id === "step") {
+        if (one.id === "step" || one.id === "boom") {
           city.play(one, game, at);
           continue;
         }
